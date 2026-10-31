@@ -242,8 +242,8 @@ const REACT = {
 };
 // Arm poses as directions in the body's frame (x = her left, y = up, z = toward the camera): where the upper arm
 // points and where the forearm points. aim() turns them into bone rotations, so a pose is "hand to the mouth",
-// not a pile of guessed angles. Exported so poses can be tuned from the console.
-export const ARMS = {
+// not a pile of guessed angles.
+const ARMS = {
   wrong:    { right: [[-0.4, -1, 0.15], [-0.25, 0.6, 0.7], [-0.4, 0.25, 0.8]],                                     // shrug, palms up: "huh?"
               left:  [[0.4, -1, 0.15], [0.25, 0.6, 0.7], [0.4, 0.25, 0.8]] },
   overstep: { left: [[0.08, -0.12, 0.3], [-0.04, 0.55, 0.45]] },                                                    // finger up, wagging: "no no"
