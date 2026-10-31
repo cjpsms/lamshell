@@ -246,7 +246,6 @@ const REACT = {
 export const ARMS = {
   wrong:    { right: [[-0.4, -1, 0.15], [-0.25, 0.6, 0.7], [-0.4, 0.25, 0.8]],                                     // shrug, palms up: "huh?"
               left:  [[0.4, -1, 0.15], [0.25, 0.6, 0.7], [0.4, 0.25, 0.8]] },
-  tooBad:   { right: [[-0.04, -0.12, 0.35], [0.06, 0.65, -0.22], [1, 0.4, -0.3]] },                                   // facepalm, elbow in front
   overstep: { left: [[0.08, -0.12, 0.3], [-0.04, 0.55, 0.45]] },                                                    // finger up, wagging: "no no"
 
   offTask:  { right: [[-0.21, 0.12, 0.04], [0.3, 0.12, -0.04]] },                                                     // scratching the head
@@ -304,11 +303,17 @@ function reactPose(bone, kind, k, t) {
     bone('rightShoulder').rotation.z = -0.18 * env;
     bone('head').rotation.z = 0.15 * env;
     bone('head').rotation.x = -0.1 * hit;
-  } else if (kind === 'tooBad') {    // facepalm: head drops into the hand, slow shake
-    bone('head').rotation.x = 0.3 * env;
-    bone('chest').rotation.x = 0.1 * env;
-    bone('neck').rotation.y = Math.sin(t * 3) * 0.08 * env;
-    cur.scene.position.y = -0.02 * env;
+  } else if (kind === 'tooBad') {    // give up: head drops, shoulders sag, arms hang, body sinks with a sigh
+    const sigh = Math.sin(Math.min(1, k * 1.6) * Math.PI);           // one big breath out
+    bone('head').rotation.x = 0.42 * env;
+    bone('neck').rotation.x = 0.12 * env;
+    bone('chest').rotation.x = (0.12 + 0.05 * sigh) * env;
+    bone('leftShoulder').rotation.z = -0.12 * env;
+    bone('rightShoulder').rotation.z = 0.12 * env;
+    bone('leftUpperArm').rotation.z = -1.25 - 0.15 * env;
+    bone('rightUpperArm').rotation.z = 1.25 + 0.15 * env;
+    bone('neck').rotation.y = Math.sin(t * 2.2) * 0.05 * env;
+    cur.scene.position.y = -0.035 * env;
   } else if (kind === 'overstep') {  // index finger up and wagging "no no", lean in, small head shake
     curl(bone, 'left', 1.4 * env, ['Middle', 'Ring', 'Little']);
     for (const j of ['Proximal', 'Distal']) bone('leftThumb' + j)?.rotation.set(0, 0.6 * env, -0.4 * env);
