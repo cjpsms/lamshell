@@ -13,6 +13,7 @@ const MODELS = {
 const IMAGES = {};   // 2D fallback per character, if a model is ever missing
 const MOODS = ['happy', 'angry', 'sad', 'surprised', 'relaxed'];
 // Bones any animation may touch (stage idle or cutscenes); restPose() zeroes them.
+const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'].flatMap(f => ['Metacarpal', 'Proximal', 'Intermediate', 'Distal'].map(j => 'right' + f + j));
 export const POSED = ['hips', 'spine', 'chest', 'neck', 'head', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand',
   'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg'];
 export const IDLE_FACE = { lam: { happy: 0.45 } };   // expression weights while standing idle
@@ -129,7 +130,7 @@ export function load(who) {
 // Exported models stand in a T-pose; drop the arms so the bust shot looks natural.
 export function restPose(vrm) {
   const b = n => vrm.humanoid.getNormalizedBoneNode(n);
-  for (const name of POSED) { const n = b(name); if (n) n.rotation.set(0, 0, 0); }
+  for (const name of [...POSED, ...FINGERS]) { const n = b(name); if (n) n.rotation.set(0, 0, 0); }
   vrm.scene.position.set(0, 0, 0);
   vrm.scene.rotation.set(0, 0, 0);
   b('leftUpperArm').rotation.z = -1.25;
@@ -211,6 +212,9 @@ function tick() {
     if (blinkT > 0.16) { blinkT = -1; em.setValue('blink', 0); }
   }
 
+  const wink = act?.kind === 'tooGood' && actK > 0.1 && actK < 0.8 ? 1 : 0;
+  em.setValue('blinkRight', ease(em.getValue('blinkRight'), wink, 0.3));
+
   const bone = n => cur.humanoid.getNormalizedBoneNode(n);
   if (sleeping) {   // head drooped, slow breathing
     bone('chest').rotation.x = 0.06 + Math.sin(t * 0.9) * 0.02;
@@ -236,7 +240,7 @@ const REACT = {
   wrong:    { dur: 1.6, face: { surprised: 0.85 } },
   tooBad:   { dur: 2.4, face: { sad: 0.9 } },
   overstep: { dur: 2.0, face: { angry: 1 } },
-  tooGood:  { dur: 2.0, face: { happy: 1, surprised: 0.25 } },
+  tooGood:  { dur: 2.0, face: { happy: 0.3, surprised: 0.15 } },   // VRoid's full 'happy' closes both eyes: keep it low so the wink reads
   offTask:  { dur: 2.2, face: { surprised: 0.35, relaxed: 0.3 } },
 };
 let later = null;   // a reaction that came in while someone was talking: played right after, if still fresh
@@ -279,11 +283,18 @@ function reactPose(bone, kind, k, t) {
     bone('neck').rotation.y = Math.sin(t * 24) * 0.22 * env;
     bone('head').rotation.x = -0.05 * env;
     arm('left', 0.75, 0.5); arm('right', 0.75, 0.5);
-  } else if (kind === 'tooGood') {   // hop + nod + arms up
-    cur.scene.position.y = Math.abs(Math.sin(t * 11)) * 0.035 * env;
-    bone('head').rotation.x = Math.sin(t * 11) * 0.08 * env;
-    bone('head').rotation.z = 0.08 * env;
-    arm('left', -0.4, -1.2); arm('right', -0.4, -1.2);
+  } else if (kind === 'tooGood') {   // peace sign by the cheek, head tilted into it, wink
+    // Angles solved for: upper arm down and forward, forearm up to the cheek (Euler XYZ on the normalized rig).
+    const P = { uz: 0.775, uy: 0.94, lz: -2.4, ly: -0.54, curl: 1.3, tilt: 0.16 };
+    const up = bone('rightUpperArm'), lo = bone('rightLowerArm');
+    up.rotation.set(0, P.uy * env, 1.25 + (P.uz - 1.25) * env);
+    lo.rotation.set(0, P.ly * env, 0.1 + (P.lz - 0.1) * env);
+    for (const f of ['Ring', 'Little']) for (const j of ['Proximal', 'Intermediate', 'Distal']) bone('right' + f + j)?.rotation.set(0, 0, P.curl * env);
+    for (const j of ['Proximal', 'Distal']) bone('rightThumb' + j)?.rotation.set(0, -0.6 * env, 0.4 * env);
+    bone('rightIndexProximal')?.rotation.set(0, 0, -0.15 * env);
+    bone('rightMiddleProximal')?.rotation.set(0, 0, 0.15 * env);
+    bone('head').rotation.z = -P.tilt * env;
+    bone('head').rotation.x = -0.04 * env;
   } else if (kind === 'offTask') {   // tilt the head and look aside: "...huh?"
     bone('head').rotation.z = 0.24 * env;
     bone('neck').rotation.y = 0.3 * env;
