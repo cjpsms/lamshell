@@ -652,10 +652,55 @@ async function run(line, translated = false) {
     }
   }
   if (L.live) saveWorld(L.lv.id, L.fs);
+  const wasPassed = L.passed;
   checkLevel();
   renderSteps();
+  if (!wasPassed) feel(res, back.length > 0);
   return res;
 }
+
+// ---------- reactions (stage.react: a face + a stamped tag, no words) ----------
+// Not every command: events fill a meter and a reaction plays once it reaches a random 2-4,
+// so it stays a surprise. Bigger events weigh more.
+const TAGS = {
+  wrong:    ['เอ๊ะ!?', 'อุ๊ย', 'พลาด!', 'ผิดนิดนึง'],
+  tooBad:   ['ไหวไหม…', 'ใจเย็นก่อน', 'อ่าน error สิ!', 'หายใจลึกๆ'],
+  overstep: ['เฮ้ย!!', 'เกินไปแล้ว!', 'ใครสั่ง!?', 'หยุดก่อน!'],
+  tooGood:  ['โหดมาก!', 'เทพ!', 'ไวไปไหม!?', 'โปรเลย'],
+  offTask:  ['…ห๊ะ?', 'ภารกิจล่ะ?', 'หลงทางป่าว', 'ทำไรอยู่'],
+};
+const VIRUS_TAGS = {
+  wrong: ['ผิด! ฮ่าๆ', 'อ่อนหัด'], tooBad: ['ยอมแพ้ซะ!', 'ไม่ไหวล่ะสิ'], overstep: ['ลบอีก! ลบอีก!', 'ดีมาก…'],
+  tooGood: ['ชิ!', 'โชคช่วยหรอก'], offTask: ['เล่นไปเถอะ', 'ดีแล้ว หลงไป'],
+};
+const WEIGHT = { wrong: 1, offTask: 1, tooBad: 2, tooGood: 3, overstep: 3 };
+const LOOK = new Set(['ls', 'pwd', 'cat', 'cd', 'clear', 'man', 'whoami', 'history', 'tree', 'help']);
+const RISKY = new Set(['rm', 'sudo', 'mv', 'poweroff', 'reboot', 'chmod']);
+let meter = 0, need = 2 + Math.floor(Math.random() * 3);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+function emote(kind) {
+  meter += WEIGHT[kind];
+  if (meter < need || !stage) return;
+  const who = stage.onStage();
+  const tags = who === 'virus' ? VIRUS_TAGS : TAGS;
+  if (!stage.react(kind, pick(tags[kind]))) return;
+  meter = 0;
+  need = 2 + Math.floor(Math.random() * 3);
+}
+
+function feel(res, touchedKept) {
+  const sol = new Set([...(L.lv.solution || '').split(/[\s|;&()]+/).filter(w => KNOWN.has(w)), ...(L.lv.cards || [])]);
+  const names = res.cmds.map(c => c.name);
+  if (touchedKept || res.cmds.some(c => c.code === 0 && RISKY.has(c.name) && !sol.has(c.name))) { L.streak = 0; return emote('overstep'); }
+  if (res.code !== 0) {
+    L.streak = (L.streak || 0) + 1;
+    return emote(L.streak % 3 === 0 ? 'tooBad' : 'wrong');
+  }
+  L.streak = 0;
+  if (!L.passed && names.length && names.every(n => !sol.has(n) && !LOOK.has(n))) emote('offTask');
+}
+
 
 // Short text-only scenes (no voice, no 3D) for losing her.
 async function captions(cls, lines, button) {
@@ -886,6 +931,7 @@ async function pass() {
   track('pass', { lv: id, phase: L.lv.phase, live: L.live, stars: L.stars, attempts: L.attempts, hints: L.hint, ai: L.aiUsed,
     typedReal: L.typedReal, decoder: L.decoderOpened, ms: Date.now() - L.t0, looked: lookedFirst() });
   for (const [who, t] of L.lv.outro || []) { await sleep(200); say(who, t); }
+  if (L.attempts <= 2 && !L.hint && !L.aiUsed && !L.lastTranslated || Date.now() - L.t0 < 20000) emote('tooGood');   // after the outro is queued
   if (L.lv.lamSleeps) stage?.setAsleep(true);
   if (L.lv.cutsceneAfter) {
     await sleep(L.lv.outro?.length ? 2500 : 600);

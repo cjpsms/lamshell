@@ -27,12 +27,17 @@ const queue = [];
 let playing = false;
 let lent = false;          // a cutscene has borrowed the models
 let asleep = false;        // story: น้องล่าม is knocked out (phase 4 until she wakes in 5-7)
+let act = null;            // a short wordless reaction playing: { kind, t0, dur }
+let tagEl = null;
 
 export function initStage(el) {
   box = el;
   canvas = el.querySelector('canvas');
   img = el.querySelector('img');
   nameEl = el.querySelector('.cast-name');
+  tagEl = document.createElement('div');
+  tagEl.className = 'react-tag';
+  el.appendChild(tagEl);
   renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -99,6 +104,9 @@ async function play() {
     if (queue.length && !wasCut) await wait(PAUSE);   // a cut line hands over at once
   }
   playing = false;
+  const l = later;
+  later = null;
+  if (l && performance.now() < l.until) setTimeout(() => react(l.kind, l.label), 400);
 }
 
 export function load(who) {
@@ -183,10 +191,13 @@ function tick() {
   const sleeping = asleep && curWho === 'lam' && !talking;
 
   // Talking: the line's mood. Standing idle: น้องล่าม smiles, everyone else goes neutral.
+  if (act && (talking || t - act.t0 > act.dur)) { act = null; restPose(cur); }
+  const actK = act ? (t - act.t0) / act.dur : 0;
+  const face = act && actK < 0.85 ? REACT[act.kind].face : null;
   const idle = sleeping ? { relaxed: 0.35 } : !talking && IDLE_FACE[curWho];
   for (const k of MOODS) {
-    const target = talking ? (k === mood ? 0.6 : 0) : idle && idle[k] || 0;
-    em.setValue(k, ease(em.getValue(k), target, 0.06));
+    const target = face ? face[k] || 0 : talking ? (k === mood ? 0.6 : 0) : idle && idle[k] || 0;
+    em.setValue(k, ease(em.getValue(k), target, face ? 0.2 : 0.06));
   }
   const open = talking ? 0.25 + 0.5 * Math.abs(Math.sin(t * 13)) * (0.6 + 0.4 * Math.sin(t * 3.7)) : 0;
   em.setValue('aa', ease(em.getValue('aa'), open, 0.45));
@@ -212,14 +223,76 @@ function tick() {
     bone('head').rotation.z = Math.sin(t * 0.7) * 0.03;
     bone('head').rotation.x = talking ? Math.sin(t * 5) * 0.025 : ease(bone('head').rotation.x, 0, 0.1);
   }
+  if (act) reactPose(bone, act.kind, actK, t);
   box.classList.toggle('asleep', sleeping);
 
   cur.update(dt);
   renderer.render(scene, camera);
 }
 
+// Wordless reactions (wrong / tooBad / overstep / tooGood / offTask): a face, a body move and a stamped tag
+// beside the character. Skipped while someone is talking, so it never fights a spoken line. Returns true if shown.
+const REACT = {
+  wrong:    { dur: 1.6, face: { surprised: 0.85 } },
+  tooBad:   { dur: 2.4, face: { sad: 0.9 } },
+  overstep: { dur: 2.0, face: { angry: 1 } },
+  tooGood:  { dur: 2.0, face: { happy: 1, surprised: 0.25 } },
+  offTask:  { dur: 2.2, face: { surprised: 0.35, relaxed: 0.3 } },
+};
+let later = null;   // a reaction that came in while someone was talking: played right after, if still fresh
+export function react(kind, label) {
+  if (!REACT[kind]) return false;
+  if (playing || performance.now() < talkUntil) { later = { kind, label, until: performance.now() + 6000 }; return true; }
+  if (!cur || lent || canvas.hidden) return false;
+  if (asleep && curWho === 'lam') return false;
+  act = { kind, t0: clock.elapsedTime, dur: REACT[kind].dur };
+  tagEl.textContent = label;
+  tagEl.className = 'react-tag';
+  void tagEl.offsetWidth;   // restart the CSS animation
+  tagEl.className = 'react-tag show r-' + kind;
+  box.classList.remove('jolt');
+  if (kind === 'overstep') { void box.offsetWidth; box.classList.add('jolt'); }
+  return true;
+}
+export const onStage = () => curWho;
+
+// Body move for the reaction playing, k = 0..1 through it. Writes over the idle pose for this frame.
+function reactPose(bone, kind, k, t) {
+  const env = Math.sin(Math.PI * Math.min(1, k * 1.15));          // in and out
+  const hit = Math.max(0, 1 - k * 4);                                // a sharp start that dies fast
+  const arm = (side, z, lz) => {
+    const s = side === 'left' ? -1 : 1;
+    bone(side + 'UpperArm').rotation.z = s * (1.25 - (1.25 - z) * env);
+    bone(side + 'LowerArm').rotation.z = s * (0.1 + lz * env);
+  };
+  if (kind === 'wrong') {            // flinch back, small head shake
+    bone('head').rotation.x = -0.18 * hit - 0.05 * env;
+    bone('neck').rotation.y = Math.sin(t * 18) * 0.07 * env;
+    bone('chest').rotation.x = -0.06 * env;
+  } else if (kind === 'tooBad') {    // slump, head down, slow "no"
+    bone('head').rotation.x = 0.3 * env;
+    bone('chest').rotation.x = 0.12 * env;
+    bone('neck').rotation.y = Math.sin(t * 3) * 0.12 * env;
+    arm('left', 1.4, 0.05); arm('right', 1.4, 0.05);
+  } else if (kind === 'overstep') {  // lean in, fast hard head shake, arms out
+    bone('chest').rotation.x = 0.1 * env;
+    bone('neck').rotation.y = Math.sin(t * 24) * 0.22 * env;
+    bone('head').rotation.x = -0.05 * env;
+    arm('left', 0.75, 0.5); arm('right', 0.75, 0.5);
+  } else if (kind === 'tooGood') {   // hop + nod + arms up
+    cur.scene.position.y = Math.abs(Math.sin(t * 11)) * 0.035 * env;
+    bone('head').rotation.x = Math.sin(t * 11) * 0.08 * env;
+    bone('head').rotation.z = 0.08 * env;
+    arm('left', -0.4, -1.2); arm('right', -0.4, -1.2);
+  } else if (kind === 'offTask') {   // tilt the head and look aside: "...huh?"
+    bone('head').rotation.z = 0.24 * env;
+    bone('neck').rotation.y = 0.3 * env;
+    bone('head').rotation.x = -0.06 * env;
+  }
+}
+
 // New level: drop lines still waiting from the previous one.
-export function clearQueue() { queue.length = 0; cutLine?.(); talkUntil = 0; stopVoice(); }
+export function clearQueue() { if (act && cur) restPose(cur); act = null; later = null; queue.length = 0; cutLine?.(); talkUntil = 0; stopVoice(); }
 
 export function setAsleep(v) { asleep = !!v; }
 

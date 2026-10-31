@@ -392,3 +392,27 @@ aside { position: relative; }
 .pk-warn { margin: 10px 0; padding: 8px 12px; background: #fef6e7; border: 1px solid #fc3; font-size: 14px; }
 .pk-lockmsg { color: #54595d; }
 @media (max-width: 900px) { .pk-nav { display: none; } .pk-info { float: none; width: 100%; margin: 0 0 12px; } }
+
+/* Wordless reactions: a sticker stamped beside the character (stage.js react()) */
+.react-tag { position: absolute; right: 14px; top: 34px; z-index: 3; pointer-events: none; opacity: 0;
+  font-family: var(--sans); font-weight: 800; font-size: 22px; line-height: 1; padding: 7px 12px 8px;
+  color: #141414; background: var(--amber); border: 3px solid #141414; border-radius: 8px;
+  box-shadow: 4px 4px 0 #141414; transform: rotate(-8deg); white-space: nowrap; }
+.react-tag.show { animation: tag-stamp 2s cubic-bezier(.2, 1.6, .4, 1) both; }
+.react-tag.r-wrong    { background: var(--amber); }
+.react-tag.r-tooBad   { background: var(--blue); }
+.react-tag.r-overstep { background: var(--red); color: #fff; font-size: 26px; transform: rotate(6deg); }
+.react-tag.r-tooGood  { background: var(--green); }
+.react-tag.r-offTask  { background: var(--violet); top: 22px; right: 22px; transform: rotate(10deg); }
+.react-tag.r-overstep.show, .react-tag.r-tooBad.show { animation: tag-stamp 2.2s cubic-bezier(.2, 1.6, .4, 1) both, tag-shake .09s linear .25s 5; }
+@keyframes tag-stamp {
+  0%   { opacity: 0; scale: 2.6; }
+  12%  { opacity: 1; scale: 1; }
+  80%  { opacity: 1; scale: 1; translate: 0 0; }
+  100% { opacity: 0; scale: .9; translate: 0 -10px; }
+}
+@keyframes tag-shake { 0%, 100% { translate: 0 0; } 25% { translate: -4px 1px; } 75% { translate: 4px -1px; } }
+.cast.jolt { animation: cast-jolt .35s ease-out; }
+@keyframes cast-jolt { 0% { box-shadow: inset 0 0 0 3px var(--red); } 20% { translate: -5px 0; } 40% { translate: 5px 0; } 60% { translate: -3px 0; } 100% { translate: 0 0; box-shadow: inset 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { .react-tag.show { animation-duration: 2s; animation-name: tag-fade; } .cast.jolt { animation: none; } }
+@keyframes tag-fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
