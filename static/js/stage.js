@@ -244,8 +244,8 @@ const REACT = {
 // points and where the forearm points. aim() turns them into bone rotations, so a pose is "hand to the mouth",
 // not a pile of guessed angles. Exported so poses can be tuned from the console.
 export const ARMS = {
-  wrong:    { right: [[0, -0.2, 0.2], [0.1, 0.32, 0]] },                                                          // hand over the mouth: "oops"
-  tooBad:   { right: [[-0.2, -0.06, 0.12], [0.22, 0.3, 0]] },                                                        // hand on the forehead
+  wrong:    { right: [[-0.02, -0.14, 0.22], [0.06, 0.4, 0.02], [1, 0.2, -0.15]] },                                     // hand flat across the mouth: "oops"
+  tooBad:   { right: [[-0.08, -0.1, 0.22], [0.12, 0.42, -0.02], [1, 0.35, -0.2]] },                                    // palm over the forehead and eye
   overstep: { left: [[0.08, -0.12, 0.3], [-0.04, 0.55, 0.45]] },                                                    // finger up, wagging: "no no"
 
   offTask:  { right: [[-0.21, 0.12, 0.04], [0.3, 0.12, -0.04]] },                                                     // scratching the head
@@ -268,14 +268,20 @@ export function react(kind, label) {
 export const onStage = () => curWho;
 
 const _rest = { right: new THREE.Vector3(-1, 0, 0), left: new THREE.Vector3(1, 0, 0) };
-const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qr = new THREE.Quaternion(), _v = new THREE.Vector3(), _e = new THREE.Euler();
-function aim(bone, side, [u, f], w) {
-  const s = side === 'left' ? -1 : 1;
-  _qa.setFromUnitVectors(_rest[side], _v.set(...u).normalize());
+const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qr = new THREE.Quaternion(), _qt = new THREE.Quaternion(), _qc = new THREE.Quaternion(), _v = new THREE.Vector3(), _e = new THREE.Euler();
+// pose = [upper arm dir, forearm dir, hand (finger) dir or null, forearm twist in radians (turns the palm)]
+function aim(bone, side, [u, f, h, tw = 0], w) {
+  const s = side === 'left' ? -1 : 1, R = _rest[side];
+  _qa.setFromUnitVectors(R, _v.set(...u).normalize());
   _v.set(...f).normalize().applyQuaternion(_qb.copy(_qa).invert());
-  _qb.setFromUnitVectors(_rest[side], _v);
+  _qb.setFromUnitVectors(R, _v).multiply(_qt.setFromAxisAngle(R, tw));
   bone(side + 'UpperArm').quaternion.slerpQuaternions(_qr.setFromEuler(_e.set(0, 0, s * 1.25)), _qa, w);
   bone(side + 'LowerArm').quaternion.slerpQuaternions(_qr.setFromEuler(_e.set(0, 0, s * 0.1)), _qb, w);
+  const hand = bone(side + 'Hand');
+  if (h) {
+    _v.set(...h).normalize().applyQuaternion(_qr.copy(_qa).multiply(_qb).invert());
+    hand.quaternion.slerpQuaternions(_qr.identity(), _qc.setFromUnitVectors(R, _v), w);
+  }
 }
 function curl(bone, side, amt, fingers = ['Index', 'Middle', 'Ring', 'Little']) {
   const s = side === 'left' ? -1 : 1;
