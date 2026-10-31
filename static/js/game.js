@@ -663,9 +663,9 @@ async function run(line, translated = false) {
 // Not every command: events fill a meter and a reaction plays once it reaches a random 2-4,
 // so it stays a surprise. Bigger events weigh more.
 const TAGS = {
-  wrong:    ['เอ๊ะ!?', 'อุ๊ย', 'พลาด!', 'ผิดนิดนึง'],
+  wrong:    ['อุ๊ย!', 'เอ๊ะ!?', 'พลาด!', 'ผิดนิดนึง'],
   tooBad:   ['ไหวไหม…', 'ใจเย็นก่อน', 'อ่าน error สิ!', 'หายใจลึกๆ'],
-  overstep: ['ทำอะไรอะ!?', 'เดี๋ยวๆ!', 'จะทำไรน่ะ', 'ใครสั่ง!?'],
+  overstep: ['ไม่ได้นะ!', 'เดี๋ยวๆ!', 'ทำอะไรอะ!?', 'ใครสั่ง!?'],
   tooGood:  ['โหดมาก!', 'เทพ!', 'ไวไปไหม!?', 'โปรเลย'],
   offTask:  ['…ห๊ะ?', 'ภารกิจล่ะ?', 'หลงทางป่าว', 'ทำไรอยู่'],
 };

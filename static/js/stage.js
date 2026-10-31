@@ -13,7 +13,7 @@ const MODELS = {
 const IMAGES = {};   // 2D fallback per character, if a model is ever missing
 const MOODS = ['happy', 'angry', 'sad', 'surprised', 'relaxed'];
 // Bones any animation may touch (stage idle or cutscenes); restPose() zeroes them.
-const FINGERS = ['Thumb', 'Index', 'Middle', 'Ring', 'Little'].flatMap(f => ['Metacarpal', 'Proximal', 'Intermediate', 'Distal'].map(j => 'right' + f + j));
+const FINGERS = ['right', 'left'].flatMap(s => ['Thumb', 'Index', 'Middle', 'Ring', 'Little'].flatMap(f => ['Metacarpal', 'Proximal', 'Intermediate', 'Distal'].map(j => s + f + j)));
 export const POSED = ['hips', 'spine', 'chest', 'neck', 'head', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand',
   'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg'];
 export const IDLE_FACE = { lam: { happy: 0.45 } };   // expression weights while standing idle
@@ -234,11 +234,21 @@ function tick() {
 // Wordless reactions (wrong / tooBad / overstep / tooGood / offTask): a face, a body move and a stamped tag
 // beside the character. Skipped while someone is talking, so it never fights a spoken line. Returns true if shown.
 const REACT = {
-  wrong:    { dur: 1.6, face: { surprised: 0.85 } },
+  wrong:    { dur: 1.8, face: { surprised: 0.9 } },
   tooBad:   { dur: 2.4, face: { sad: 0.9 } },
-  overstep: { dur: 2.0, face: { surprised: 0.75, angry: 0.2 } },
+  overstep: { dur: 2.2, face: { angry: 0.55, surprised: 0.35 } },
   tooGood:  { dur: 2.0, face: { happy: 0.4, surprised: 0.1 } },   // VRoid's full 'happy' closes both eyes: keep them open
-  offTask:  { dur: 2.2, face: { surprised: 0.35, relaxed: 0.3 } },
+  offTask:  { dur: 2.2, face: { surprised: 0.3, happy: 0.2 } },
+};
+// Arm poses as directions in the body's frame (x = her left, y = up, z = toward the camera): where the upper arm
+// points and where the forearm points. aim() turns them into bone rotations, so a pose is "hand to the mouth",
+// not a pile of guessed angles. Exported so poses can be tuned from the console.
+export const ARMS = {
+  wrong:    { right: [[0.05, -0.18, 0.15], [0.12, 0.27, -0.04]], left: [[-0.05, -0.19, 0.16], [-0.1, 0.27, -0.02]] },   // both hands over the mouth
+  tooBad:   { right: [[-0.2, -0.06, 0.12], [0.22, 0.3, 0]] },                                                        // hand on the forehead
+  overstep: { left: [[0.08, -0.12, 0.3], [-0.04, 0.55, 0.45]] },                                                    // finger up, wagging: "no no"
+
+  offTask:  { right: [[-0.21, 0.12, 0.04], [0.3, 0.12, -0.04]] },                                                     // scratching the head
 };
 let later = null;   // a reaction that came in while someone was talking: played right after, if still fresh
 export function react(kind, label) {
@@ -257,46 +267,65 @@ export function react(kind, label) {
 }
 export const onStage = () => curWho;
 
+const _rest = { right: new THREE.Vector3(-1, 0, 0), left: new THREE.Vector3(1, 0, 0) };
+const _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _qr = new THREE.Quaternion(), _v = new THREE.Vector3(), _e = new THREE.Euler();
+function aim(bone, side, [u, f], w) {
+  const s = side === 'left' ? -1 : 1;
+  _qa.setFromUnitVectors(_rest[side], _v.set(...u).normalize());
+  _v.set(...f).normalize().applyQuaternion(_qb.copy(_qa).invert());
+  _qb.setFromUnitVectors(_rest[side], _v);
+  bone(side + 'UpperArm').quaternion.slerpQuaternions(_qr.setFromEuler(_e.set(0, 0, s * 1.25)), _qa, w);
+  bone(side + 'LowerArm').quaternion.slerpQuaternions(_qr.setFromEuler(_e.set(0, 0, s * 0.1)), _qb, w);
+}
+function curl(bone, side, amt, fingers = ['Index', 'Middle', 'Ring', 'Little']) {
+  const s = side === 'left' ? -1 : 1;
+  for (const f of fingers) for (const j of ['Proximal', 'Intermediate', 'Distal']) bone(side + f + j)?.rotation.set(0, 0, s * amt);
+}
+const smooth = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+
 // Body move for the reaction playing, k = 0..1 through it. Writes over the idle pose for this frame.
+// Each pose gets its hands into the frame somewhere different, so they read apart even as a still.
 function reactPose(bone, kind, k, t) {
-  const env = Math.sin(Math.PI * Math.min(1, k * 1.15));          // in and out
+  const env = smooth(k / 0.16) * smooth((1 - k) / 0.2);             // snap in, hold, ease out
   const hit = Math.max(0, 1 - k * 4);                                // a sharp start that dies fast
-  const arm = (side, z, lz) => {
-    const s = side === 'left' ? -1 : 1;
-    bone(side + 'UpperArm').rotation.z = s * (1.25 - (1.25 - z) * env);
-    bone(side + 'LowerArm').rotation.z = s * (0.1 + lz * env);
-  };
-  if (kind === 'wrong') {            // flinch back, small head shake
-    bone('head').rotation.x = -0.18 * hit - 0.05 * env;
-    bone('neck').rotation.y = Math.sin(t * 18) * 0.07 * env;
-    bone('chest').rotation.x = -0.06 * env;
-  } else if (kind === 'tooBad') {    // slump, head down, slow "no"
+  const arms = ARMS[kind];
+  if (arms) for (const side of ['right', 'left']) if (arms[side]) {
+    aim(bone, side, arms[side], env);
+  }
+  if (kind === 'wrong') {            // "oops": hands over the mouth, flinch back
+    bone('head').rotation.x = -0.14 * hit - 0.06 * env;
+    bone('chest').rotation.x = -0.07 * env;
+    bone('neck').rotation.y = Math.sin(t * 16) * 0.04 * env;
+  } else if (kind === 'tooBad') {    // facepalm: head drops into the hand, slow shake
     bone('head').rotation.x = 0.3 * env;
-    bone('chest').rotation.x = 0.12 * env;
-    bone('neck').rotation.y = Math.sin(t * 3) * 0.12 * env;
-    arm('left', 1.4, 0.05); arm('right', 1.4, 0.05);
-  } else if (kind === 'overstep') {  // "what are you doing?!": pull back wide-eyed, then lean in and peer, head tilted
-    const back = Math.max(0, 1 - k * 3);                             // first third: recoil
-    bone('head').rotation.x = -0.16 * back + 0.08 * env * (1 - back);
-    bone('chest').rotation.x = -0.07 * back + 0.08 * env * (1 - back);
-    bone('head').rotation.z = 0.14 * env * (1 - back);
-    bone('neck').rotation.y = -0.12 * env * (1 - back) + Math.sin(t * 9) * 0.03 * env;
+    bone('chest').rotation.x = 0.1 * env;
+    bone('neck').rotation.y = Math.sin(t * 3) * 0.08 * env;
+    cur.scene.position.y = -0.02 * env;
+  } else if (kind === 'overstep') {  // index finger up and wagging "no no", lean in, small head shake
+    curl(bone, 'left', 1.4 * env, ['Middle', 'Ring', 'Little']);
+    for (const j of ['Proximal', 'Distal']) bone('leftThumb' + j)?.rotation.set(0, 0.6 * env, -0.4 * env);
+    bone('leftHand').rotation.z = Math.sin(t * 16) * 0.35 * env;
+    bone('chest').rotation.x = 0.06 * env;
+    bone('head').rotation.z = -0.08 * env;
+    bone('neck').rotation.y = Math.sin(t * 16) * 0.05 * env;
   } else if (kind === 'tooGood') {   // peace sign by the cheek, head tilted into it
     // Angles solved for: upper arm down and forward, forearm up to the cheek (Euler XYZ on the normalized rig).
     const P = { uz: 0.775, uy: 0.94, lz: -2.4, ly: -0.54, curl: 1.3, tilt: 0.16 };
     const up = bone('rightUpperArm'), lo = bone('rightLowerArm');
     up.rotation.set(0, P.uy * env, 1.25 + (P.uz - 1.25) * env);
     lo.rotation.set(0, P.ly * env, 0.1 + (P.lz - 0.1) * env);
-    for (const f of ['Ring', 'Little']) for (const j of ['Proximal', 'Intermediate', 'Distal']) bone('right' + f + j)?.rotation.set(0, 0, P.curl * env);
+    curl(bone, 'right', P.curl * env, ['Ring', 'Little']);
     for (const j of ['Proximal', 'Distal']) bone('rightThumb' + j)?.rotation.set(0, -0.6 * env, 0.4 * env);
     bone('rightIndexProximal')?.rotation.set(0, 0, -0.15 * env);
     bone('rightMiddleProximal')?.rotation.set(0, 0, 0.15 * env);
     bone('head').rotation.z = -P.tilt * env;
     bone('head').rotation.x = -0.04 * env;
-  } else if (kind === 'offTask') {   // tilt the head and look aside: "...huh?"
-    bone('head').rotation.z = 0.24 * env;
-    bone('neck').rotation.y = 0.3 * env;
-    bone('head').rotation.x = -0.06 * env;
+    cur.scene.position.y = Math.abs(Math.sin(t * 9)) * 0.012 * env * (k < 0.4 ? 1 : 0);
+  } else if (kind === 'offTask') {   // "...huh?": scratch the head, lean the other way, look aside
+    bone('spine').rotation.z = -0.06 * env;
+    bone('head').rotation.z = 0.2 * env;
+    bone('neck').rotation.y = 0.18 * env;
+    bone('rightHand').rotation.z = Math.sin(t * 14) * 0.25 * env;
   }
 }
 
