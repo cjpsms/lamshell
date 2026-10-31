@@ -6,6 +6,9 @@ const SESSION = 'lamshell.session', MODE = 'lamshell.mode';
 const SAVED = ['lamshell.progress.v1', 'lamshell.world.v1', 'lamshell.journal.v1'];
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } };
 const put = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
+// "Play without saving" lasts for this tab only, and starts from zero: school computers are shared, so the next
+// student must get the sign-in screen, not the last guest's game.
+const guestTab = () => { try { return sessionStorage.getItem(MODE) === 'guest'; } catch { return false; } };
 
 const start = () => { $('#signin').hidden = true; import('./game.js'); };
 
@@ -59,7 +62,11 @@ function show() {
       }
     });
   }
-  box.querySelector('.guest').onclick = () => { put(MODE, 'guest'); start(); };
+  box.querySelector('.guest').onclick = () => {
+    for (const k of SAVED) put(k, null);
+    try { sessionStorage.setItem(MODE, 'guest'); } catch {}
+    start();
+  };
   pick('login');
 }
 
@@ -76,7 +83,7 @@ if (saved?.token) {
       start();
     })
     .catch(start);
-} else if (get(MODE) === 'guest') start();
+} else if (guestTab()) start();
 else {
   // No server (e.g. the web demo): nothing to sign in to, so play without saving straight away.
   fetch('api/health', { signal: AbortSignal.timeout(2500) }).then(r => r.json()).then(() => show()).catch(start);

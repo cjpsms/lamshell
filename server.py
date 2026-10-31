@@ -50,7 +50,9 @@ SYSTEM_PROMPT = """คุณคือ "น้องล่าม" ภูตเพ
    ห้ามมีชื่อคำสั่ง Linux ใดๆ ใน reply เด็ดขาด (ให้เด็กบอกเป็นภาษาคนแทน)
 6. explain: อธิบายคำสั่งที่แปลให้เด็ก ม.4 เข้าใจ บอกว่าชื่อคำสั่งย่อมาจากอะไร เช่น "ls ย่อมาจาก list = ดูรายชื่อไฟล์"
 7. confidence: มั่นใจแค่ไหนว่าตรงกับที่นักเรียนต้องการ (ต่ำกว่า 0.6 เกมจะถามยืนยันก่อนรัน)
-8. ถ้านักเรียนสั่งอะไรที่รู้อยู่แล้วว่าจะ error (สร้างของที่มีอยู่แล้ว ลบของที่ไม่มี อ่านไฟล์ที่ไม่มีสิทธิ์) ห้ามปฏิเสธ ห้ามถามกลับ
+8. ถ้ามี recent (คำสั่งที่เพิ่งรันไป ล่าสุดอยู่ท้าย) แปลว่านักเรียนอ้างถึงสิ่งที่เพิ่งทำ เช่น "อีกรอบ" "ซ้ำ" "เหมือนเดิม" "อันเมื่อกี้"
+   ให้ใช้คำสั่งล่าสุดใน recent เป็นฐาน (เช่น "สร้างอีกรอบ" ตอน recent = ["mkdir backup"] -> "mkdir backup")
+9. ถ้านักเรียนสั่งอะไรที่รู้อยู่แล้วว่าจะ error (สร้างของที่มีอยู่แล้ว ลบของที่ไม่มี อ่านไฟล์ที่ไม่มีสิทธิ์) ห้ามปฏิเสธ ห้ามถามกลับ
    ให้แปลตรงตามที่ขอเสมอ ในเกมนี้ error คือบทเรียน เกมจะอธิบาย error ให้เอง
    เช่น "สร้าง backup" (tree มี backup/ อยู่แล้ว) -> {"command":"mkdir backup", ...}
 
@@ -89,7 +91,8 @@ FIX_PROMPT = """คุณคือ "น้องล่าม" ภูตเพน
 {"command": "<คำสั่งที่นักเรียนน่าจะตั้งใจ หนึ่งบรรทัด หรือ null ถ้าเดาไม่ได้>", "explain": "<ผิดตรงไหน 1-2 ประโยค ภาษาเด็ก ม.4 อ้างถึงข้อความ error>", "hint": "<ใบ้โดยไม่บอกคำสั่งเต็ม ชี้ว่าส่วนไหนต้องแก้ ไม่เกิน 25 คำ>"}
 
 กฎ:
-- เดาเจตนาจากสิ่งที่พิมพ์ + error + tree แก้ให้น้อยที่สุด คงชื่อคำสั่งเดิมไว้ถ้าใช้ได้
+- เดาเจตนาจากสิ่งที่พิมพ์ + error + tree แก้ให้น้อยที่สุด ต้องคงชื่อคำสั่งเดิมไว้เสมอ ห้ามเปลี่ยนเป็นคำสั่งอื่น
+  เช่น cd ไปที่ไฟล์ (Not a directory) -> cd ไปโฟลเดอร์ที่มีไฟล์นั้น ไม่ใช่ cat ไฟล์นั้น
 - ใช้ชื่อไฟล์/โฟลเดอร์ที่มีจริงใน tree, path เทียบกับ cwd
 - ใช้ได้เฉพาะ: ls cd pwd mkdir cp mv rm cat find sudo poweroff grep wc echo xargs
 - เติม sudo ได้เฉพาะเมื่อ error คือ Permission denied / authentication required
@@ -110,13 +113,19 @@ def build_user_msg(req: dict) -> str:
             "cwd": req.get("cwd", "~"),
             "tree": req.get("tree", ""),
         }, ensure_ascii=False)
-    return json.dumps({
+    msg = {
         "phase": req.get("phase"),
         "player_typed": req.get("text", ""),
         "cwd": req.get("cwd", "~"),
         "tree": req.get("tree", ""),
         "aliases": req.get("aliases", {}),
-    }, ensure_ascii=False)
+    }
+    # The last commands go along only when the player refers back to them ("อีกรอบ"): otherwise the AI tends to
+    # repeat or extend them, and every request would miss the cache.
+    recent = [str(c)[:200] for c in (req.get("recent") or [])[-2:] if c] if isinstance(req.get("recent"), list) else []
+    if recent and REPEAT_WORDS.search(req.get("text") or ""):
+        msg["recent"] = recent
+    return json.dumps(msg, ensure_ascii=False)
 
 
 def strip_json(text: str) -> dict:
@@ -141,6 +150,7 @@ def ai_label() -> str:
 
 # รูท but not the รูท inside ครูที่/ครูทำ/ครูทุก (a Thai vowel or tone mark right after it = another word)
 SUDO_WORDS = re.compile(r"sudo|สิทธิ์|สิทธิ|แอดมิน|admin|root|(?<!ค)รูท(?![\u0E30-\u0E3A\u0E47-\u0E4E])|ผู้ดูแล", re.I)
+REPEAT_WORDS = re.compile(r"อีก\s*(รอบ|ที|ครั้ง|หน)|ซ้ำ|เหมือนเดิม|เหมือนเมื่อกี้|เมื่อกี้|อันเดิม|again|repeat|same", re.I)
 ALLOWED = {"ls", "cd", "pwd", "mkdir", "cp", "mv", "rm", "cat", "find", "sudo", "poweroff", "grep", "wc", "echo", "xargs",
            "touch", "rmdir", "head", "tail", "sort"}
 
@@ -166,6 +176,11 @@ def sanitize(out: dict, req: dict) -> dict:
         req.get("mode") == "fix" and re.search(r"Permission denied|authentication required", req.get("error") or ""))
     if cmd and cmd.startswith("sudo ") and not sudo_ok:
         cmd = cmd[5:].strip()  # the player has to meet "Permission denied" before being handed sudo
+    if cmd and req.get("mode") == "fix":
+        name = lambda line: (line.split()[1:2] if line.split()[:1] == ["sudo"] else line.split()[:1]) or [""]
+        if name(req.get("text") or "")[0] in ALLOWED - {"sudo"} and name(cmd)[0] != name(req.get("text") or "")[0]:
+            # a fix that swaps the command (cd file -> cat file) teaches a different task than the one the player tried
+            return {"command": None, "confidence": 0.0, "explain": "", "parts": [], "reply": "", "hint": ""}
     if cmd and req.get("phase") == 3 and req.get("mode") != "fix":
         typed = (req.get("text") or "").split()
         if typed and cmd.split()[0] != typed[0]:

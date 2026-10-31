@@ -271,7 +271,7 @@ function treeFor() {
 function aiReq(text) {
   return {
     level: L.lv.id, phase: L.lv.phase, text, cwd: L.sh.pretty(), tree: treeFor(), code: session?.code,
-    aliases: L.lv.aliases || {},
+    aliases: L.lv.aliases || {}, recent: L.hist.slice(-2).map(r => r.line),
   };
 }
 
@@ -423,10 +423,13 @@ async function handle(text) {
   // `piki` / `piki find`: open the encyclopedia (a game command, works in every phase)
   const pk = /^piki(?:\s+(.+))?$/i.exec(text);
   if (pk) { openPiki(findPage(pk[1])); if (pk[1] && !findPage(pk[1])) sys(`Piki ไม่มีหน้า "${pk[1]}" ลองค้นในช่องค้นหาของ Piki`); return; }
-  if (L.passed && L.challenge) return challenge(text);
+  if (L.passed && L.challenge && !hasThai(text)) return challenge(text);
   const phase = L.lv.phase;
   const first = text.split(/\s+/)[0];
   const realFirst = !hasThai(first) && KNOWN.has(first);
+
+  const miss = STRICT.has(phase) ? null : nearMiss(first);
+  if (miss) { await run(text); say('lam', miss); return; }
 
   if (phase === 1) {
     if (realFirst && !hasThai(text)) { L.typedReal = true; return runAndHelp(text); }
@@ -469,11 +472,39 @@ function humanWords(rest) {
   return rest.split(/\s+/).some(w => HUMAN_EN.has(w.toLowerCase()) && !names.has(w));
 }
 
+// A real command name typed slightly wrong: the tip that says what exactly is wrong, or null.
+function nearMiss(first) {
+  if (!first || hasThai(first) || KNOWN.has(first)) return null;
+  const low = first.toLowerCase();
+  if (KNOWN.has(low)) return `Linux ถือว่าตัวพิมพ์ใหญ่กับตัวเล็กเป็นคนละตัว ${first} จึงไม่ใช่ ${low} ชื่อคำสั่งต้องพิมพ์ตัวเล็กทั้งหมด`;
+  let m = /^([a-z]+)[,:]$/.exec(low);
+  if (m && KNOWN.has(m[1])) return `มีเครื่องหมาย ${first.slice(-1)} ติดมาหลัง ${m[1]} ลบออก แล้วเว้นวรรคหนึ่งครั้งก่อนส่วนถัดไป`;
+  m = /^([a-z]+)([.\/~-].*)$/.exec(first);
+  if (m && KNOWN.has(m[1].toLowerCase())) return `ลืมเว้นวรรค: ต้องพิมพ์ ${m[1].toLowerCase()} แล้วเว้นวรรคหนึ่งครั้ง ตามด้วย ${m[2]} (ไม่อย่างนั้นเครื่องจะอ่านทั้งก้อน ${first} เป็นชื่อคำสั่งเดียว)`;
+  return null;
+}
+
+// Thai words typed with the keyboard still on Thai (ิฟแาีย = backup) become the English word when it is a real
+// command or a name in this level, so น้องล่าม gets the word the player meant.
+function fixKedmaneeWords(text) {
+  const here = L.fs.get(L.sh.cwd);
+  const names = new Set([...Object.keys(here?.kids || {}), ...(L.lv.mission.match(/[A-Za-z0-9_.\-]+/g) || [])]);
+  const fixed = [];
+  const out = text.split(/(\s+)/).map(w => {
+    if (!hasThai(w)) return w;
+    const conv = fromKedmanee(w);
+    if (/^[\x21-\x7e]+$/.test(conv) && (KNOWN.has(conv) || names.has(conv) || names.has(conv.replace(/\/$/, '')))) { fixed.push(`${w} = ${conv}`); return conv; }
+    return w;
+  }).join('');
+  if (fixed.length) say('lam', `ลืมเปลี่ยนภาษาคีย์บอร์ดหรือเปล่า? (${fixed.join(', ')}) เราเดาให้แล้วนะ`);
+  return out;
+}
+
 function kedmaneeHint(text) {
   const conv = fromKedmanee(text);
   const w = conv.split(/\s+/)[0];
   if (conv !== text && KNOWN.has(w)) {
-    say(STRICT.has(L.lv.phase) ? 'root' : 'lam', `ลืมเปลี่ยนภาษาคีย์บอร์ดหรือเปล่า? (${text.split(/\s+/)[0]} = ${w})  ลองกด Super+Space / ปุ่มเปลี่ยนภาษา แล้วพิมพ์ ${conv} ใหม่`);
+    say(STRICT.has(L.lv.phase) ? 'root' : 'lam', `ลืมเปลี่ยนภาษาคีย์บอร์ดหรือเปล่า? (${text.split(/\s+/)[0]} = ${w})  ลองกดปุ่มเปลี่ยนภาษา (ปุ่ม ~ หรือ Alt+Shift) แล้วพิมพ์ ${conv} ใหม่`);
     return true;
   }
   return false;
@@ -512,7 +543,7 @@ function lessonCard(r, tag = 'น้องล่ามสอน') {
 }
 
 async function teach(text) {
-  const r = await think(text);
+  const r = await think(fixKedmaneeWords(text));
   if (r.cancelled) return;
   if (!r.command) { if (!r.offline) track('untranslated', { lv: L.lv.id, phase: L.lv.phase, said: text }); say('lam', r.reply || 'เรายังไม่เข้าใจ ลองบอกอีกแบบนะ'); return; }
   L.aiUsed++;
@@ -522,17 +553,18 @@ async function teach(text) {
 }
 
 async function translateAndRun(text) {
-  const r = await think(text);
+  const r = await think(fixKedmaneeWords(text));
   if (r.cancelled) return;
   if (!r.command) { if (!r.offline) track('untranslated', { lv: L.lv.id, phase: L.lv.phase, said: text }); say('lam', r.reply || 'น้องล่ามยังไม่เข้าใจ ลองพูดอีกแบบนะ'); return; }
   L.aiUsed++;
-  L.lastTranslated = r.command;
+  if (!L.passed) L.lastTranslated = r.command;   // after the win it is the "type it yourself" target: keep it
   showTranslation(r);
   if (/(^|[\s|;&])(rm|find\b.*-delete)\b|-delete\b/.test(r.command) && !(await previewDelete(r.command))) return;
   else if (r.confidence < 0.6) {
     const ok = await ask('lam', `หมายถึง ${r.command} ใช่ไหม?`);
     if (!ok) { if (ok === false) say('lam', 'โอเค งั้นลองบอกใหม่อีกแบบนะ'); return; }
   }
+  if (!L.passed) L.before = { fs: L.fs.clone(), cwd: L.sh.cwd };   // the challenge replays it from here
   await run(r.command, true);
 }
 
@@ -580,9 +612,10 @@ async function runAndHelp(text) {
   if (!ok) { if (ok === false) say('lam', 'โอเค ลองแก้เองนะ สู้ๆ!'); return res; }
   L.aiUsed++;
   L.typedReal = false;
-  L.lastTranslated = r.command;
+  if (!L.passed) L.lastTranslated = r.command;   // after the win it is the "type it yourself" target: keep it
   if (/(^|[\s|;&])rm\b|-delete\b/.test(r.command) && !(await previewDelete(r.command))) return res;
   ranLine(r.command, 'น้องล่ามแก้');
+  if (!L.passed) L.before = { fs: L.fs.clone(), cwd: L.sh.cwd };
   return run(r.command, true);
 }
 
@@ -865,7 +898,11 @@ async function pass() {
     `<div class="stars">${starStr(L.stars)}</div>` +
     `<div class="why">${esc(starWhy())}</div>` +
     `<div class="btns">${L.idx < LEVELS.length - 1 ? `<button class="next">${checkpointBefore(L.idx + 1) && !progress.quiz[checkpointBefore(L.idx + 1)]?.passed ? 'เช็กพอยต์ของป้าเซิร์ฟ →' : 'ด่านถัดไป →'}</button>` : ''}<button class="again">เล่นด่านนี้อีกรอบ</button></div></div>`, 'pass');
-  el.querySelector('.next')?.addEventListener('click', () => loadLevel(L.idx + 1));
+  el.querySelector('.next')?.addEventListener('click', () => {
+    const cp = checkpointBefore(L.idx + 1);
+    if (cp && !progress.quiz[cp]?.passed) openQuiz(cp, L.idx + 1);   // what the button says, replay or not
+    else loadLevel(L.idx + 1);
+  });
   el.querySelector('.again').addEventListener('click', () => loadLevel(L.idx, { replay: true, reset: true }));
   if (L.lv.phase === 1 && L.stars < 3 && L.lastTranslated && L.hint < 3) {
     L.challenge = true;
@@ -896,6 +933,11 @@ async function challenge(text) {
   const norm = s => s.trim().replace(/\s+/g, ' ').replace(/\/(\s|$)/g, '$1');
   if (!hasThai(text) && norm(text) === norm(L.lastTranslated)) {
     L.challenge = false;
+    // Show what the typed command does, on a copy of the machine from just before น้องล่าม ran it: the level is
+    // already won and its world must stay as it is.
+    const twin = new Shell(L.before?.fs.clone() || L.fs.clone(), io, { cwd: L.before?.cwd || L.sh.cwd, password: L.lv.password || 'pass123', programs: L.lv.programs });
+    twin.sudoAuth = L.sh.sudoAuth;
+    await twin.exec(text);
     L.stars = 3;
     progress.stars[L.lv.id] = 3;
     save();
@@ -910,7 +952,7 @@ function useHint() {
   if (!L || L.passed || L.hint >= 3) return;
   L.hint++;
   track('hint', { lv: L.lv.id, phase: L.lv.phase, step: L.hint });
-  if (L.hint === 1) say('lung', 'คำสั่งที่อาจต้องใช้: ' + L.lv.hint1.join(', '));
+  if (L.hint === 1) say('lung', 'คำสั่งที่อาจต้องใช้: ' + L.lv.hint1.join('  ·  '));
   else if (L.hint === 2) {
     const lastErr = [...L.hist].reverse().find(r => r.stderr);
     if (lastErr) {
@@ -1013,7 +1055,7 @@ $('#player').innerHTML = session
   ? `👤 <b>${esc(session.name || '')}</b> @${esc(session.username || '')}<button class="linkbtn" id="signout">ออกจากระบบ</button>`
   : `เล่นแบบไม่บันทึก<button class="linkbtn" id="signin-btn">ลงชื่อเข้าเล่น</button>`;
 $('#signout')?.addEventListener('click', signOut);
-$('#signin-btn')?.addEventListener('click', () => { try { localStorage.removeItem('lamshell.mode'); } catch {} location.reload(); });
+$('#signin-btn')?.addEventListener('click', () => { try { localStorage.removeItem('lamshell.mode'); sessionStorage.removeItem('lamshell.mode'); } catch {} location.reload(); });
 const soundBtn = $('#sound');
 // Line icons (same stroke style as the window buttons), not emoji.
 const SPEAKER = '<path d="M2 6h2.5L8 3v10L4.5 10H2z" fill="currentColor" stroke="none"/>';
