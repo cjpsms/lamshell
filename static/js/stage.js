@@ -14,7 +14,7 @@ const IMAGES = {};   // 2D fallback per character, if a model is ever missing
 const MOODS = ['happy', 'angry', 'sad', 'surprised', 'relaxed'];
 // Bones any animation may touch (stage idle or cutscenes); restPose() zeroes them.
 const FINGERS = ['right', 'left'].flatMap(s => ['Thumb', 'Index', 'Middle', 'Ring', 'Little'].flatMap(f => ['Metacarpal', 'Proximal', 'Intermediate', 'Distal'].map(j => s + f + j)));
-export const POSED = ['hips', 'spine', 'chest', 'neck', 'head', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand',
+export const POSED = ['hips', 'spine', 'chest', 'neck', 'head', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand',
   'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg'];
 export const IDLE_FACE = { lam: { happy: 0.45 } };   // expression weights while standing idle
 
@@ -234,7 +234,7 @@ function tick() {
 // Wordless reactions (wrong / tooBad / overstep / tooGood / offTask): a face, a body move and a stamped tag
 // beside the character. Skipped while someone is talking, so it never fights a spoken line. Returns true if shown.
 const REACT = {
-  wrong:    { dur: 1.8, face: { surprised: 0.9 } },
+  wrong:    { dur: 1.8, face: { surprised: 0.6 } },
   tooBad:   { dur: 2.4, face: { sad: 0.9 } },
   overstep: { dur: 2.2, face: { angry: 0.55, surprised: 0.35 } },
   tooGood:  { dur: 2.0, face: { happy: 0.4, surprised: 0.1 } },   // VRoid's full 'happy' closes both eyes: keep them open
@@ -244,8 +244,9 @@ const REACT = {
 // points and where the forearm points. aim() turns them into bone rotations, so a pose is "hand to the mouth",
 // not a pile of guessed angles. Exported so poses can be tuned from the console.
 export const ARMS = {
-  wrong:    { right: [[-0.02, -0.14, 0.22], [0.06, 0.4, 0.02], [1, 0.2, -0.15]] },                                     // hand flat across the mouth: "oops"
-  tooBad:   { right: [[-0.08, -0.1, 0.22], [0.12, 0.42, -0.02], [1, 0.35, -0.2]] },                                    // palm over the forehead and eye
+  wrong:    { right: [[-0.4, -1, 0.15], [-0.25, 0.6, 0.7], [-0.4, 0.25, 0.8]],                                     // shrug, palms up: "huh?"
+              left:  [[0.4, -1, 0.15], [0.25, 0.6, 0.7], [0.4, 0.25, 0.8]] },
+  tooBad:   { right: [[-0.04, -0.12, 0.35], [0.06, 0.65, -0.22], [1, 0.4, -0.3]] },                                   // facepalm, elbow in front
   overstep: { left: [[0.08, -0.12, 0.3], [-0.04, 0.55, 0.45]] },                                                    // finger up, wagging: "no no"
 
   offTask:  { right: [[-0.21, 0.12, 0.04], [0.3, 0.12, -0.04]] },                                                     // scratching the head
@@ -298,10 +299,11 @@ function reactPose(bone, kind, k, t) {
   if (arms) for (const side of ['right', 'left']) if (arms[side]) {
     aim(bone, side, arms[side], env);
   }
-  if (kind === 'wrong') {            // "oops": hands over the mouth, flinch back
-    bone('head').rotation.x = -0.14 * hit - 0.06 * env;
-    bone('chest').rotation.x = -0.07 * env;
-    bone('neck').rotation.y = Math.sin(t * 16) * 0.04 * env;
+  if (kind === 'wrong') {            // shrug: shoulders up, palms up, head tilted ("huh?")
+    bone('leftShoulder').rotation.z = 0.18 * env;
+    bone('rightShoulder').rotation.z = -0.18 * env;
+    bone('head').rotation.z = 0.15 * env;
+    bone('head').rotation.x = -0.1 * hit;
   } else if (kind === 'tooBad') {    // facepalm: head drops into the hand, slow shake
     bone('head').rotation.x = 0.3 * env;
     bone('chest').rotation.x = 0.1 * env;
