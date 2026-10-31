@@ -212,9 +212,6 @@ function tick() {
     if (blinkT > 0.16) { blinkT = -1; em.setValue('blink', 0); }
   }
 
-  const wink = act?.kind === 'tooGood' && actK > 0.1 && actK < 0.8 ? 1 : 0;
-  em.setValue('blinkRight', ease(em.getValue('blinkRight'), wink, 0.3));
-
   const bone = n => cur.humanoid.getNormalizedBoneNode(n);
   if (sleeping) {   // head drooped, slow breathing
     bone('chest').rotation.x = 0.06 + Math.sin(t * 0.9) * 0.02;
@@ -239,8 +236,8 @@ function tick() {
 const REACT = {
   wrong:    { dur: 1.6, face: { surprised: 0.85 } },
   tooBad:   { dur: 2.4, face: { sad: 0.9 } },
-  overstep: { dur: 2.0, face: { angry: 1 } },
-  tooGood:  { dur: 2.0, face: { happy: 0.3, surprised: 0.15 } },   // VRoid's full 'happy' closes both eyes: keep it low so the wink reads
+  overstep: { dur: 2.0, face: { surprised: 0.75, angry: 0.2 } },
+  tooGood:  { dur: 2.0, face: { happy: 0.4, surprised: 0.1 } },   // VRoid's full 'happy' closes both eyes: keep them open
   offTask:  { dur: 2.2, face: { surprised: 0.35, relaxed: 0.3 } },
 };
 let later = null;   // a reaction that came in while someone was talking: played right after, if still fresh
@@ -278,12 +275,13 @@ function reactPose(bone, kind, k, t) {
     bone('chest').rotation.x = 0.12 * env;
     bone('neck').rotation.y = Math.sin(t * 3) * 0.12 * env;
     arm('left', 1.4, 0.05); arm('right', 1.4, 0.05);
-  } else if (kind === 'overstep') {  // lean in, fast hard head shake, arms out
-    bone('chest').rotation.x = 0.1 * env;
-    bone('neck').rotation.y = Math.sin(t * 24) * 0.22 * env;
-    bone('head').rotation.x = -0.05 * env;
-    arm('left', 0.75, 0.5); arm('right', 0.75, 0.5);
-  } else if (kind === 'tooGood') {   // peace sign by the cheek, head tilted into it, wink
+  } else if (kind === 'overstep') {  // "what are you doing?!": pull back wide-eyed, then lean in and peer, head tilted
+    const back = Math.max(0, 1 - k * 3);                             // first third: recoil
+    bone('head').rotation.x = -0.16 * back + 0.08 * env * (1 - back);
+    bone('chest').rotation.x = -0.07 * back + 0.08 * env * (1 - back);
+    bone('head').rotation.z = 0.14 * env * (1 - back);
+    bone('neck').rotation.y = -0.12 * env * (1 - back) + Math.sin(t * 9) * 0.03 * env;
+  } else if (kind === 'tooGood') {   // peace sign by the cheek, head tilted into it
     // Angles solved for: upper arm down and forward, forearm up to the cheek (Euler XYZ on the normalized rig).
     const P = { uz: 0.775, uy: 0.94, lz: -2.4, ly: -0.54, curl: 1.3, tilt: 0.16 };
     const up = bone('rightUpperArm'), lo = bone('rightLowerArm');
