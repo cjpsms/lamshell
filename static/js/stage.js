@@ -244,7 +244,7 @@ const REACT = {
 // points and where the forearm points. aim() turns them into bone rotations, so a pose is "hand to the mouth",
 // not a pile of guessed angles. Exported so poses can be tuned from the console.
 export const ARMS = {
-  wrong:    { right: [[0.05, -0.18, 0.15], [0.12, 0.27, -0.04]], left: [[-0.05, -0.19, 0.16], [-0.1, 0.27, -0.02]] },   // both hands over the mouth
+  wrong:    { right: [[0, -0.2, 0.2], [0.1, 0.32, 0]] },                                                          // hand over the mouth: "oops"
   tooBad:   { right: [[-0.2, -0.06, 0.12], [0.22, 0.3, 0]] },                                                        // hand on the forehead
   overstep: { left: [[0.08, -0.12, 0.3], [-0.04, 0.55, 0.45]] },                                                    // finger up, wagging: "no no"
 
