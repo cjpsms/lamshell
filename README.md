@@ -50,8 +50,9 @@ is split into *who complains / about what / why* with a Thai explanation that fa
   files are written from what the player really typed, and deleting her brain means GAME OVER, because on a real
   machine `rm` has no recycle bin.
 - **Levels pass on the state of the machine**, not on matching the exact text, so any correct answer works.
-- **Three-step hints**: the janitor names the commands → น้องล่าม's notebook decodes the last error → พี่รูท gives
-  the solution (each step lowers the star cap).
+- **Three-step hints**: the janitor names the commands → น้องล่าม's notebook shows the command with the names left
+  blank (`cp -r ___ ___`) and decodes the last error → พี่รูท gives the solution (each step lowers the star cap).
+  After a few tries with no progress, or a long silence, the game offers the next hint itself.
 - **Windows comparisons**: levels that introduce something new compare it to what students already know, e.g.
   `sudo` = Run as administrator.
 - **Piki**, a 24-page command encyclopedia organised by command, not by level. It is enough to solve every level,

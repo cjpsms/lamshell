@@ -15,6 +15,14 @@ const sawErr = (g, s) => g.hist.some(r => r.stderr.includes(s));
 const onlyFlag = r => !!r && r.stdout.includes('/var/backups/.old/flag.txt') &&
   r.stdout.trim().split('\n').every(l => l.includes('flag.txt'));
 const cleanFlag = r => onlyFlag(r) && r.stderr === '';
+// B2: what went wrong with the pipe (also runs on errors: grep with no match exits 1).
+function b2Nudge(g) {
+  const r = g.res, names = r.cmds.map(c => c.name), out = r.stdout.replace(/\x1b\[[0-9;]*m/g, '').trim();   // grep colours its matches
+  if (names.includes('wc') && names.includes('grep') && names.indexOf('wc') < names.indexOf('grep')) return 'ลำดับสลับกัน ข้อมูลไหลจากซ้ายไปขวา: โชว์รายชื่อ → กรอง → นับ';
+  if (out === '137') return '137 คือทุกไฟล์ในรัง ยังไม่ได้กรอง ใส่ grep mua คั่นกลางระหว่าง ls กับ wc -l';
+  if (names.includes('grep') && !names.includes('wc') && out.includes('mua_001.bin')) return 'กรองได้แล้ว เหลือแต่ตัวที่ชื่อมี mua ทีนี้ต่อท่ออีกหนึ่งต่อท้ายบรรทัดเดิม ส่งเข้าเครื่องนับ wc -l';
+  if (names.includes('grep') && (out === '' || out === '0') && !r.stderr) return 'grep ไม่เจอสักบรรทัด ดูว่าคำที่กรองสะกดถูกไหม และ grep ต้องอยู่หลังท่อ: ls | grep mua';
+}
 // B4: the list has all 3 big downloads and neither small one.
 const BIG = ['movie_night.mp4', 'ubuntu.iso', 'old_backup.zip'], SMALL = ['song.mp3', 'homework.pdf'];
 const bigOnly = t => !!t && BIG.every(f => t.includes(f)) && !SMALL.some(f => t.includes(f));
@@ -63,6 +71,29 @@ export const GUI = {
   R2: '-print ก่อน -delete = ค้นหาใน Explorer ดูผลให้ครบ แล้วค่อยเลือกทั้งหมดกดลบ',
   R3: 'sudo mv = ตัด (Ctrl+X) แล้ววาง (Ctrl+V) ในฐานะ admin',
   R4: './wake.sh = ดับเบิลคลิกเปิดโปรแกรมที่อยู่ในโฟลเดอร์นี้',
+};
+
+// What a stuck player could say to น้องล่าม in phases 1-2, one per step of the level (game.js offers it as a
+// button once the player has sat idle or made no progress for a few tries).
+export const EG = {
+  '1-1': ['ดูว่าในห้องนี้มีอะไรบ้าง'],
+  '1-2': ['ดูว่าในห้องนี้มีอะไรบ้าง', 'เข้าไปในห้องพักครู'],
+  '1-3': ['ดูว่าในห้องนี้มีอะไรบ้าง', 'อ่านจดหมาย'],
+  '1-4': ['สร้างโฟลเดอร์ backup', 'สร้างโฟลเดอร์ backup'],
+  '1-5': ['ก๊อปการบ้านไปไว้ใน backup', 'ก๊อปการบ้านไปไว้ใน backup'],
+  '1-6': ['ย้ายรูปรุ่นไปไว้ใน photos', 'ย้ายรูปรุ่นไปไว้ใน photos'],
+  '1-7': ['หาไฟล์ที่ชื่อมีคำว่า grade', 'หาไฟล์ที่ชื่อมีคำว่า grade'],
+  '1-8': ['อ่าน exam.txt', 'ใช้สิทธิ์แอดมินอ่าน exam.txt'],
+  '1-9': ['ลบ virus.exe', 'ปิดเครื่อง'],
+  '2-1': ['ดูไฟล์ในห้องนี้'],
+  '2-2': ['ตอนนี้เราอยู่ที่ไหน'],
+  '2-3': ['เข้าไปในห้อง lab', 'ถอยออกมาหนึ่งชั้น'],
+  '2-4': ['อ่าน day1.txt ที่อยู่ใน lab/notes'],
+  '2-5': ['ไปห้องสมุดด้วยที่อยู่เต็ม', 'ไปห้องสมุดด้วยที่อยู่เต็ม'],
+  '2-6': ['ก๊อปโฟลเดอร์ club ทั้งโฟลเดอร์เป็น club_bak', 'ก๊อปโฟลเดอร์ club ทั้งโฟลเดอร์เป็น club_bak', 'ก๊อปโฟลเดอร์ club ทั้งโฟลเดอร์เป็น club_bak'],
+  '2-7': ['เปลี่ยนชื่อ rpeort.txt เป็น report.txt', 'เปลี่ยนชื่อ rpeort.txt เป็น report.txt'],
+  '2-8': ['ค้นหาไฟล์ที่ชื่อมีคำว่า grade'],
+  '2-9': ['หาไฟล์ที่ชื่อมีคำว่า mua', 'ลบไฟล์ mua_king.bin', 'ปิดเครื่อง'],
 };
 
 export const LEVELS = [
@@ -385,7 +416,7 @@ export const LEVELS = [
 
   // ================= PHASE 4 =================
   {
-    id: '4-1', phase: 4, title: 'สะกดผิดนิดเดียว', place: 'คืนก่อนสอบ — ห้องคอมปิดไฟ', cwd: S,
+    id: '4-1', softBook: true, phase: 4, title: 'สะกดผิดนิดเดียว', place: 'คืนก่อนสอบ — ห้องคอมปิดไฟ', cwd: S,
     arrive: fs => bite(fs, 'คืนห้องเซิร์ฟเวอร์: ไวรัสกัดโมดูลล่าม — หลับไป (ดู last_log.dat)'),
     intro: [
       ['root', 'น้องล่ามหลับไปฟื้นพลังแล้ว เหลือแต่สมุดถอดรหัสทิ้งไว้ (ปุ่ม 📖 ใต้ error)'],
@@ -399,7 +430,7 @@ export const LEVELS = [
     outro: [['root', '127 แปลว่า "ไม่มีคำสั่งนี้ในโลก" และ Linux แยกตัวเล็กตัวใหญ่ LS กับ ls ไม่เหมือนกัน']],
   },
   {
-    id: '4-2', phase: 4, title: 'ไฟล์ชื่อมีช่องว่าง', place: 'ห้องพักครู', cwd: S + '/teachers_room',
+    id: '4-2', softBook: true, phase: 4, title: 'ไฟล์ชื่อมีช่องว่าง', place: 'ห้องพักครู', cwd: S + '/teachers_room',
     intro: [['kru', 'ครูตั้งชื่อไฟล์ว่า my notes.txt มีช่องว่างด้วยนะ อ่านให้ครูที']],
     mission: 'อ่านไฟล์ my notes.txt',
     steps: [['ดูชื่อไฟล์ในห้อง', g => ranOk(g, 'ls') || sawOut(g, 'พรุ่งนี้สอบ')], ['อ่าน my notes.txt', g => sawOut(g, 'พรุ่งนี้สอบ')]],
@@ -408,7 +439,7 @@ export const LEVELS = [
     outro: [['root', 'ช่องว่างแบ่งคำ cat เลยนึกว่ามี 2 ไฟล์ my กับ notes.txt ครอบด้วย "..." ให้เป็นชื่อเดียว']],
   },
   {
-    id: '4-3', target: S + '/exam_room2', phase: 4, title: 'ประตูหลอก', place: 'ทางเดินห้องสอบ', cwd: S,
+    id: '4-3', softBook: true, target: S + '/exam_room2', phase: 4, title: 'ประตูหลอก', place: 'ทางเดินห้องสอบ', cwd: S,
     arrive: fs => fs.write(S + '/exam_room', 'ฮ่าๆ ประตูหลอก! นี่คือไฟล์ ไม่ใช่ห้อง — ไวรัสมั่วซั่ว'),
     intro: [['virus', 'ห้องสอบอยู่ทางนี้~ เชิญเข้ามาเลย 👾']],
     mission: 'เข้าไปในห้องสอบตัวจริง',
@@ -460,7 +491,7 @@ export const LEVELS = [
     arrive: fs => { fs.write(S + '/vault/x.trap', '💣'); fs.write(S + '/vault/drawer/y.trap', '💣'); },
     intro: [['root', 'ไวรัสวางกับดัก .trap ไว้ในตู้เซฟ vault อ่านข้อสอบให้ได้ ลบกับดักทุกอัน (ดูก่อนลบนะ) แล้วปิดเครื่อง รหัส pass123']],
     mission: 'อ่าน vault/exam.txt, ลบไฟล์ .trap ทั้งหมดใน vault (ของอื่นห้ามหาย) แล้วปิดเครื่อง',
-    hint1: ['cat', 'sudo', 'find', 'rm -i', 'poweroff'], solution: 'sudo cat vault/exam.txt → find vault -name "*.trap" → rm -i vault/x.trap vault/drawer/y.trap → sudo poweroff', cards: [],
+    hint1: ['cat', 'sudo', 'find', 'rm', 'poweroff'], solution: 'sudo cat vault/exam.txt → find vault -name "*.trap" → rm vault/x.trap vault/drawer/y.trap → sudo poweroff', cards: [],
     check: g => sawOut(g, 'ข้อสอบกลางภาค') && !g.fs.exists(S + '/vault/x.trap') && !g.fs.exists(S + '/vault/drawer/y.trap') && g.fs.exists(S + '/vault/drawer/pens.txt') && g.fs.exists(S + '/vault/exam.txt') && g.sh.flags.poweroff,
     steps: [
       ['อ่าน vault/exam.txt', g => sawOut(g, 'ข้อสอบกลางภาค')],
@@ -484,6 +515,13 @@ export const LEVELS = [
     steps: [['ดูไฟล์ในรัง', g => ranOk(g, 'ls')], ['ต่อท่อ ls เข้า wc -l ให้ได้ตัวเลข', g => g.hist.some(r => r.stdout.trim() === '137')]],
     hint1: ['|', 'wc -l'], solution: 'ls | wc -l', cards: ['|', 'wc -l'],
     check: g => lastOut(g) === '137',
+    nudge: g => {
+      const r = g.res, names = r.cmds.map(c => c.name);
+      if (names.includes('wc') && !r.line.includes('|')) return 'wc -l เฉยๆ ไม่มีอะไรไหลเข้ามาให้นับ เลยได้ 0 ต้องมีคำสั่งทางซ้ายส่งผลมาทางท่อ: <คำสั่งที่โชว์รายชื่อ> | wc -l';
+      if (r.line.includes('|') && names.includes('wc') && r.stdout.trim().split(/\s+/).length > 1) return 'wc เฉยๆ นับให้ 3 อย่าง (บรรทัด คำ ตัวอักษร) อยากได้เลขเดียวคือจำนวนบรรทัด ใส่ -l ต่อท้าย wc';
+      if (names.length === 1 && names[0] === 'ls') return 'เต็มจอ นับเองไม่ไหวแน่ พิมพ์ ls เหมือนเดิม แล้วต่อท้ายด้วยท่อ | (Shift + \\) และเครื่องนับ wc -l ในบรรทัดเดียวกัน';
+    },
+    errNudge: g => /ls: cannot access '(wc|\|)/.test(g.res.stderr) && 'ls เข้าใจว่า wc เป็นชื่อไฟล์ เพราะไม่มีท่อคั่น ใส่ | ไว้ระหว่าง ls กับ wc -l',
     outro: [['root', '137 ตัว! ท่อ | คือเอาผลของคำสั่งซ้ายไปเป็นของกินของคำสั่งขวา']],
   },
   {
@@ -493,6 +531,7 @@ export const LEVELS = [
     steps: [['กรองเฉพาะชื่อที่มี mua ด้วย grep', g => ranOk(g, 'grep')], ['ต่อท่ออีกต่อไปนับให้ได้ตัวเลข', g => g.hist.some(r => r.stdout.trim() === '89' && r.line.includes('|'))]],
     hint1: ['grep', '|', 'wc -l'], solution: 'ls | grep mua | wc -l', cards: ['grep'],
     check: g => lastOut(g) === '89' && g.res.line.includes('|'),
+    nudge: g => b2Nudge(g), errNudge: g => b2Nudge(g),
     outro: [['root', 'ต่อท่อกี่ต่อก็ได้ ข้อมูลไหลจากซ้ายไปขวาเหมือนสายพาน']],
   },
   {
@@ -544,6 +583,15 @@ export const LEVELS = [
     mission: 'ลบทุกไฟล์ที่อยู่ในรายชื่อ big_list.txt โดยใช้ xargs',
     steps: [['ส่งรายชื่อเข้า xargs rm', g => !g.fs.exists(HOME + '/Downloads/ubuntu.iso') && g.hist.some(r => r.line.includes('xargs'))], ['song.mp3 ยังอยู่', g => !g.fs.exists(HOME + '/Downloads/ubuntu.iso') && g.fs.exists(HOME + '/Downloads/song.mp3')]],
     hint1: ['cat', '|', 'xargs rm'], solution: 'cat big_list.txt | xargs rm', cards: ['xargs'],
+    nudge: g => {
+      const r = g.res, names = r.cmds.map(c => c.name);
+      if (!g.fs.exists(HOME + '/big_list.txt') && g.fs.exists(HOME + '/Downloads/ubuntu.iso')) return 'ลบตัวรายชื่อ big_list.txt ไปแล้ว แต่ไฟล์ใหญ่ยังอยู่ครบ กด "ย้อนเวลา" แล้วส่ง "ข้อความในไฟล์" เข้า xargs rm แทน';
+      if (names.length === 1 && names[0] === 'cat' && r.stdout.includes('ubuntu.iso')) return 'เห็นรายชื่อครบแล้ว ทีนี้พิมพ์คำสั่งเดิม แล้วต่อท่อ | ส่งรายชื่อเข้า xargs rm';
+      if (!g.fs.exists(HOME + '/Downloads/ubuntu.iso') && !g.hist.some(h => h.line.includes('xargs'))) return 'ลบได้แล้ว แต่ด่านนี้อยากให้ลองสายพาน xargs กด "ย้อนเวลา" แล้วลองส่งรายชื่อเข้า xargs rm';
+    },
+    errNudge: g => /rm: missing operand/.test(g.res.stderr) && (g.res.line.includes('|')
+      ? 'rm ไม่อ่านของที่ไหลมาทางท่อ มันรับแต่ชื่อที่พิมพ์ต่อท้าย ต้องให้ xargs เป็นคนเอาชื่อจากท่อไปต่อท้ายให้: ... | xargs rm'
+      : 'xargs ไม่ได้รับรายชื่อจากท่อ ต้องมีคำสั่งทางซ้ายที่พ่นรายชื่อออกมาก่อน เช่น cat big_list.txt | ...'),
     check: g => !g.fs.exists(HOME + '/Downloads/ubuntu.iso') && !g.fs.exists(HOME + '/Downloads/movie_night.mp4') && !g.fs.exists(HOME + '/Downloads/old_backup.zip') && g.fs.exists(HOME + '/Downloads/song.mp3') && g.hist.some(r => r.line.includes('xargs')),
     fail: g => (!g.fs.exists(HOME + '/Downloads/song.mp3') || !g.fs.exists(HOME + '/Downloads/homework.pdf')) && 'ไฟล์ที่ไม่อยู่ในรายการหายไปด้วย! กด "ย้อนเวลา"',
     outro: [['root', 'ถ้า xargs จบด้วย [123] แปลว่ามีคำสั่งที่มันสั่งไปพังอย่างน้อยหนึ่งตัว และระวังชื่อไฟล์มีช่องว่าง xargs จะหั่นเป็นสองชื่อ'], ['root', 'จบด่านสะพานแล้ว! เครื่องมือครบแล้ว ได้เวลาไปพาน้องล่ามกลับมา']],
