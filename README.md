@@ -23,7 +23,7 @@ the typing gets stricter, moving from the mother tongue to real syntax:
 | 2 | Ask in Thai, then type the command yourself | Explains every part of the command but never runs it |
 | 3 | Real command name + Thai for the rest, e.g. `ls ไฟล์ที่ซ่อนอยู่` | Translates only the arguments and previews every deletion |
 | 4 | Exact syntax | No translation; only an error decoder behind a button |
-| Bridge | `\|` `2>/dev/null` `>` `xargs` | None |
+| Bridge (virus nest) | Hidden files, `*` with `rm`, `find ~`, `ls -l` | None |
 | Rescue + final act | Real tasks: `sudo`, `./script`, look before you delete | None |
 
 **The selling point: we don't just teach commands, we teach reading errors.** The error messages are written to

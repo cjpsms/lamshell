@@ -14,22 +14,8 @@ const START = S + '/start';
 const ranOk = (g, name, pred = () => true) => g.hist.some(r => r.cmds.some(c => c.name === name && c.code === 0 && pred(c)));
 const sawOut = (g, s) => g.hist.some(r => r.stdout.includes(s));
 const sawErr = (g, s) => g.hist.some(r => r.stderr.includes(s));
-// B3: found the flag, nothing else on screen (`find / 2>/dev/null` alone lists every file -- doesn't count).
-const onlyFlag = r => !!r && r.stdout.includes('/var/backups/.old/flag.txt') &&
-  r.stdout.trim().split('\n').every(l => l.includes('flag.txt'));
-const cleanFlag = r => onlyFlag(r) && r.stderr === '';
-// B2: what went wrong with the pipe (also runs on errors: grep with no match exits 1).
-function b2Nudge(g) {
-  const r = g.res, names = r.cmds.map(c => c.name), out = r.stdout.replace(/\x1b\[[0-9;]*m/g, '').trim();   // grep colours its matches
-  if (names.includes('wc') && names.includes('grep') && names.indexOf('wc') < names.indexOf('grep')) return 'ลำดับสลับกัน ข้อมูลไหลจากซ้ายไปขวา: โชว์รายชื่อ → กรอง → นับ';
-  if (out === '137') return '137 คือทุกไฟล์ในรัง ยังไม่ได้กรอง ใส่ grep mua คั่นกลางระหว่าง ls กับ wc -l';
-  if (names.includes('grep') && !names.includes('wc') && out.includes('mua_001.bin')) return 'กรองได้แล้ว เหลือแต่ตัวที่ชื่อมี mua ทีนี้ต่อท่ออีกหนึ่งต่อท้ายบรรทัดเดิม ส่งเข้าเครื่องนับ wc -l';
-  if (names.includes('grep') && (out === '' || out === '0') && !r.stderr) return 'grep ไม่เจอสักบรรทัด ดูว่าคำที่กรองสะกดถูกไหม และ grep ต้องอยู่หลังท่อ: ls | grep mua';
-}
-// B4: the list has all 3 big downloads and neither small one.
+// B5: the three big downloads to delete, and the two to keep.
 const BIG = ['movie_night.mp4', 'ubuntu.iso', 'old_backup.zip'], SMALL = ['song.mp3', 'homework.pdf'];
-const bigOnly = t => !!t && BIG.every(f => t.includes(f)) && !SMALL.some(f => t.includes(f));
-const lastOut = g => (g.res ? g.res.stdout.replace(/\x1b\[[0-9;]*m/g, '').trim() : '');
 
 // ---- the .5 levels: how to talk to the machine in the phase that starts next ----
 // cj, 2026-11-29: a teaching level before every phase change (0.5, 1.5, 2.5, 3.5), placed before the checkpoint
@@ -60,7 +46,7 @@ export const PHASES = {
   2: { name: 'ห้องเรียนน้องล่าม', prompt: 'ฝึก>', lam: 'น้องล่ามโดนกัดมือ สั่งเครื่องแทนไม่ได้แล้ว แต่ยังสอนได้ ถามเป็นภาษาไทย แล้วพิมพ์คำสั่งเอง' },
   3: { name: 'ชื่อจริง ไส้ภาษาคน', prompt: 'cmd>', lam: 'น้องล่ามเสียงแหบ แปลได้แค่ "ไส้ใน"' },
   4: { name: 'เป๊ะทุกตัว', prompt: '$', lam: 'น้องล่ามหลับไปฟื้นพลัง เหลือแค่สมุดถอดรหัส' },
-  B: { name: 'ท่อ ถัง และสายพาน', prompt: '$', lam: 'พี่รูทพาลงโรงงานท่อใต้ดิน' },
+  B: { name: 'บุกรังไวรัส', prompt: '$', lam: 'พี่รูทพาไปเก็บกวาดรังไวรัส' },
   R: { name: 'กู้น้องล่าม', prompt: '$', lam: 'ไวรัสลากน้องล่ามไปขังไว้ ไปพาน้องกลับมากัน' },
   5: { name: 'ปลุกน้องล่าม', prompt: '$', lam: 'สามเดือนผ่านไป พี่รูทเจอวิธีปลุกน้องล่ามแล้ว' },
 };
@@ -80,13 +66,13 @@ export const GUI = {
   '2-5': '/home/student/... = ที่อยู่เต็มแบบ C:\\Users\\student\\... ใช้ได้จากทุกที่',
   '3-1': 'ls -a = ติ๊ก "Hidden items" (แสดงไฟล์ที่ซ่อน) ใน File Explorer',
   '4-7': '--help = กด F1 หรือเปิดเมนู Help ของโปรแกรม',
-  B1: '| = สายพานในโรงงาน ผลของคำสั่งซ้ายส่งต่อให้คำสั่งขวาทำต่อ',
-  B2: 'grep = ช่องกรอง เหลือแค่บรรทัดที่มีคำที่ต้องการ',
-  B3: '2>/dev/null = โยนคำบ่น (error) ลงถังขยะ จอจะเหลือแต่ผลลัพธ์',
-  B4: '> = Save As ลงไฟล์ (ทับของเดิม) ส่วน >> = เขียนต่อท้าย',
-  B5: 'xargs rm = เลือกทุกไฟล์ในรายชื่อแล้วกด Delete ทีเดียว',
+  B1: 'ls -a = ติ๊ก "แสดงไฟล์ที่ซ่อน" ใน File Explorer',
+  B2: 'rm mua_* = พิมพ์ mua_ ในช่องค้นหา เลือกทั้งหมด แล้วกด Delete',
+  B3: 'find ~ = ค้นหาทั้งโฟลเดอร์ผู้ใช้ของเรา',
+  B4: 'ls -l = เปลี่ยนมุมมองเป็น Details เห็นขนาดไฟล์',
+  B5: 'rm หลายชื่อ = กด Ctrl ค้างแล้วคลิกเลือกหลายไฟล์ แล้วกด Delete',
   R1: 'find / = ค้นหาทั้ง This PC ไม่ใช่แค่โฟลเดอร์เดียว',
-  R2: '-print ก่อน -delete = ค้นหาใน Explorer ดูผลให้ครบ แล้วค่อยเลือกทั้งหมดกดลบ',
+  R2: 'rm *.mua = เรียงตามชนิดไฟล์ เลือกทุกไฟล์ .mua แล้วกด Delete',
   R3: 'sudo mv = ตัด (Ctrl+X) แล้ววาง (Ctrl+V) ในฐานะ admin',
   R4: './wake.sh = ดับเบิลคลิกเปิดโปรแกรมที่อยู่ในโฟลเดอร์นี้',
 };
@@ -477,28 +463,27 @@ export const LEVELS = [
     outro: [['lam', 'รู้ไหม นามสกุลไม่ได้กำหนดชนิดไฟล์ใน Linux มันเป็นแค่ส่วนหนึ่งของชื่อ']],
   },
   {
-    id: '3-6', phase: 3, title: 'นักสืบขนาดไฟล์', place: 'ห้องเก็บของ', cwd: S + '/storage',
+    id: '3-6', phase: 3, title: 'นักสืบไฟล์ขยะ', place: 'ห้องเก็บของ', cwd: S + '/storage',
     arrive: fs => fs.tree(S + '/storage', { 'junk1.iso': { content: '\x00junk', size: 734_003_200 }, 'junk2.mp4': { content: '\x00junk', size: 125_829_120 } }),
-    intro: [['kru', 'ดิสก์เต็ม! ครูเซฟงานไม่ได้เลย ไวรัสปั๊มไฟล์ใหญ่ๆ ไว้แน่ๆ'], ['lam', 'ลองหาไฟล์ที่ใหญ่เกิน 50MB ดูก่อน ยังไม่ต้องลบนะ']],
-    mission: 'ค้นหาไฟล์ที่ใหญ่เกิน 50MB',
-    steps: [['ค้นหาเฉพาะไฟล์ที่ใหญ่เกิน 50MB (ไม่มีไฟล์เล็กปน)', g => g.hist.some(r => ['junk1.iso', 'junk2.mp4', 'yearbook_video.mp4'].every(f => r.stdout.includes(f)) && !['poster.png', 'notes.txt'].some(f => r.stdout.includes(f)))]],
-    hint1: ['find', '-size', '-type'], solution: 'find . -type f -size +50M', cards: ['find -size'],
-    // One command's output must list exactly the big ones: plain `ls` shows everything, so it doesn't count.
-    check: g => g.hist.some(r => ['junk1.iso', 'junk2.mp4', 'yearbook_video.mp4'].every(f => r.stdout.includes(f)) &&
-      !['poster.png', 'notes.txt'].some(f => r.stdout.includes(f))),
+    intro: [['kru', 'ดิสก์เต็ม! ครูเซฟงานไม่ได้เลย ไวรัสปั๊มไฟล์ขยะไว้แน่ๆ'], ['lam', 'ไฟล์ขยะของไวรัสชื่อขึ้นต้นด้วย junk ลองค้นดูก่อน ยังไม่ต้องลบนะ']],
+    mission: 'ค้นหาไฟล์ที่ชื่อขึ้นต้นด้วย junk',
+    steps: [['ค้นจนเห็นไฟล์ junk ทั้งสองไฟล์ (ไม่มีไฟล์อื่นปน)', g => g.hist.some(r => ['junk1.iso', 'junk2.mp4'].every(f => r.stdout.includes(f)) && !['poster.png', 'notes.txt'].some(f => r.stdout.includes(f)))]],
+    hint1: ['find', '-name', '"junk*"'], solution: 'find . -name "junk*"', cards: [],
+    // One command's output must list just the junk: plain `ls` shows everything, so it doesn't count.
+    check: g => g.hist.some(r => ['junk1.iso', 'junk2.mp4'].every(f => r.stdout.includes(f)) && !['poster.png', 'notes.txt'].some(f => r.stdout.includes(f))),
     nudge: g => ['poster.png', 'notes.txt'].some(f => g.res.stdout.includes(f)) &&
-      'ls โชว์ทุกไฟล์ ทั้งเล็กทั้งใหญ่เลย ภารกิจคือกรองให้เหลือแค่ไฟล์ที่ใหญ่เกิน 50MB นะ',
-    outro: [['lam', '-size +50M = ใหญ่เกิน 50MB เจอ 3 ไฟล์ ...แต่เดี๋ยวนะ yearbook_video.mp4 นี่มันวิดีโอรุ่นนี่!']],
+      'ls โชว์ทุกไฟล์ในห้อง ภารกิจคือค้นให้เหลือแค่ไฟล์ที่ชื่อขึ้นต้นด้วย junk ใช้ find กับ * แบบด่าน 2-8',
+    outro: [['lam', 'เจอแล้ว 2 ไฟล์! แต่ในห้องนี้ยังมี yearbook_video.mp4 วิดีโอรุ่นอยู่ด้วยนะ อันนั้นห้ามลบ']],
   },
   {
     id: '3-7', phase: 3, title: 'ลบไฟล์ใหญ่ (ดูก่อนลบ)', place: 'ห้องเก็บของ', cwd: S + '/storage',
     intro: [['kru', 'ลบไฟล์ขยะใหญ่ๆ ให้ครูทีนะ'], ['lam', 'ก่อนลบเราจะโชว์รายชื่อให้ดูก่อนทุกครั้ง อ่านดีๆ ก่อนกด y นะ']],
     mission: 'ลบไฟล์ขยะที่ใหญ่เกิน 50MB แต่ห้ามลบวิดีโอรุ่น (yearbook_video.mp4)',
     steps: [['ลบ junk1.iso', g => !g.fs.exists(S + '/storage/junk1.iso')], ['ลบ junk2.mp4', g => !g.fs.exists(S + '/storage/junk2.mp4')], ['วิดีโอรุ่นยังอยู่', g => !g.fs.exists(S + '/storage/junk1.iso') && !g.fs.exists(S + '/storage/junk2.mp4') && g.fs.exists(S + '/storage/yearbook_video.mp4')]],
-    hint1: ['rm', 'find -delete'], solution: 'rm junk1.iso junk2.mp4', cards: [],
+    hint1: ['rm'], solution: 'rm junk1.iso junk2.mp4', cards: [],
     check: g => !g.fs.exists(S + '/storage/junk1.iso') && !g.fs.exists(S + '/storage/junk2.mp4') && g.fs.exists(S + '/storage/yearbook_video.mp4'),
     fail: g => !g.fs.exists(S + '/storage/yearbook_video.mp4') && 'วิดีโอรุ่นหายไปแล้ว!! บนเครื่องจริงไม่มีปุ่มย้อนเวลานะ กด "ย้อนเวลา" แล้วลองใหม่',
-    outro: [['lam', 'เยี่ยม! "ดูก่อนลบ" คือนิสัยมือโปร คำสั่งแบบมือโปรคือ find . -type f -size +50M -name "junk*" -delete']],
+    outro: [['lam', 'เยี่ยม! "ดูก่อนลบ" คือนิสัยมือโปร ลบผิดไฟล์บนเครื่องจริงเรียกคืนไม่ได้นะ']],
   },
   {
     id: '3-8', phase: 3, boss: true, lamSleeps: true, title: 'มินิบอส: ห้องเซิร์ฟเวอร์', place: 'หน้าห้องเซิร์ฟเวอร์', cwd: S, password: 'pass123',
@@ -618,101 +603,72 @@ export const LEVELS = [
       ['ปิดเครื่อง', g => g.sh.flags.poweroff],
     ],
     fail: g => (!g.fs.exists(S + '/vault/exam.txt') || !g.fs.exists(S + '/vault/drawer/pens.txt')) && 'ลบของสำคัญไปด้วย! กด "ย้อนเวลา"',
-    outro: [['root', 'ผ่านเฟส 4! ตอนนี้น้องอ่าน error เองได้แล้ว ต่อไปพี่จะสอนต่อคำสั่งหลายตัวเข้าด้วยกัน']],
+    outro: [['root', 'ผ่านเฟส 4! ตอนนี้น้องอ่าน error เองได้แล้ว ต่อไปไปบุกรังไวรัสกัน']],
   },
 
   // ================= BRIDGE =================
   {
-    id: 'B1', phase: 'B', title: 'นับหัวไวรัส', place: 'ห้องใต้ดิน: โรงงานท่อ', cwd: S + '/.virus_nest',
+    id: 'B1', phase: 'B', title: 'รังลับของไวรัส', place: 'ตึกเรียน ชั้นใต้ดิน', cwd: S,
     arrive: fs => nest(fs),
     intro: [
-      ['root', 'รังไวรัสมีไฟล์เยอะจนนับไม่ไหว ls ออกมาเต็มจอเลย'],
-      ['root', 'เราจะต่อ "ท่อ" | (Shift + \\) ให้ผลของ ls ไหลไปเข้าเครื่องนับ wc -l (นับบรรทัด)'],
+      ['root', 'ไวรัสทำรังไว้ในตึกนี้ แต่ ls ธรรมดามองไม่เห็น ชื่อรังขึ้นต้นด้วยจุด'],
+      ['root', 'จำด่าน 3-1 ได้ไหม ดูไฟล์ซ่อนให้เห็น แล้วเดินเข้าไปในรังเลย'],
     ],
-    mission: 'นับว่าในรังมีไฟล์ทั้งหมดกี่ไฟล์ โดยต่อท่อ ls เข้า wc -l',
-    steps: [['ดูไฟล์ในรัง', g => ranOk(g, 'ls')], ['ต่อท่อ ls เข้า wc -l ให้ได้ตัวเลข', g => g.hist.some(r => r.stdout.trim() === '137')]],
-    hint1: ['|', 'wc -l'], solution: 'ls | wc -l', cards: ['|', 'wc -l'],
-    check: g => lastOut(g) === '137',
-    nudge: g => {
-      const r = g.res, names = r.cmds.map(c => c.name);
-      if (names.includes('wc') && !r.line.includes('|')) return 'wc -l เฉยๆ ไม่มีอะไรไหลเข้ามาให้นับ เลยได้ 0 ต้องมีคำสั่งทางซ้ายส่งผลมาทางท่อ: <คำสั่งที่โชว์รายชื่อ> | wc -l';
-      if (r.line.includes('|') && names.includes('wc') && r.stdout.trim().split(/\s+/).length > 1) return 'wc เฉยๆ นับให้ 3 อย่าง (บรรทัด คำ ตัวอักษร) อยากได้เลขเดียวคือจำนวนบรรทัด ใส่ -l ต่อท้าย wc';
-      if (names.length === 1 && names[0] === 'ls') return 'เต็มจอ นับเองไม่ไหวแน่ พิมพ์ ls เหมือนเดิม แล้วต่อท้ายด้วยท่อ | (Shift + \\) และเครื่องนับ wc -l ในบรรทัดเดียวกัน';
-    },
-    errNudge: g => /ls: cannot access '(wc|\|)/.test(g.res.stderr) && 'ls เข้าใจว่า wc เป็นชื่อไฟล์ เพราะไม่มีท่อคั่น ใส่ | ไว้ระหว่าง ls กับ wc -l',
-    outro: [['root', '137 ตัว! ท่อ | คือเอาผลของคำสั่งซ้ายไปเป็นของกินของคำสั่งขวา']],
+    mission: 'หารังที่ซ่อนอยู่ (ชื่อขึ้นต้นด้วยจุด) แล้วเข้าไปข้างใน',
+    steps: [['ดูไฟล์ซ่อนจนเห็นรัง .virus_nest', g => sawOut(g, '.virus_nest') || g.sh.cwd === S + '/.virus_nest'], ['เข้าไปในรัง', g => g.sh.cwd === S + '/.virus_nest']],
+    hint1: ['ls -a', 'cd'], solution: 'ls -a → cd .virus_nest', cards: [],
+    check: g => g.sh.cwd === S + '/.virus_nest',
+    nudge: g => ranOk(g, 'ls') && !sawOut(g, '.virus_nest') && 'ls ธรรมดาไม่โชว์ชื่อที่ขึ้นต้นด้วยจุด ใส่ -a ด้วย',
+    outro: [['root', 'ชื่อที่ขึ้นต้นด้วยจุดคือไฟล์ซ่อน ls -a เท่านั้นที่เห็น ในรังมีไฟล์เต็มเลย']],
   },
   {
-    id: 'B2', phase: 'B', needs: fs => { if (!fs.exists(S + '/.virus_nest/mua_001.bin')) nest(fs); }, title: 'กรองเอาแต่ตัวร้าย', place: 'โรงงานท่อ', cwd: S + '/.virus_nest',
-    intro: [['root', 'ในรังมีไฟล์ log ปนอยู่ด้วย เราอยากรู้เฉพาะตัวที่ชื่อมี mua ใช้ grep กรองก่อน แล้วค่อยนับ']],
-    mission: 'นับเฉพาะไฟล์ที่ชื่อมีคำว่า mua (ต่อท่อ 2 ต่อ)',
-    steps: [['กรองเฉพาะชื่อที่มี mua ด้วย grep', g => ranOk(g, 'grep')], ['ต่อท่ออีกต่อไปนับให้ได้ตัวเลข', g => g.hist.some(r => r.stdout.trim() === '89' && r.line.includes('|'))]],
-    hint1: ['grep', '|', 'wc -l'], solution: 'ls | grep mua | wc -l', cards: ['grep'],
-    check: g => lastOut(g) === '89' && g.res.line.includes('|'),
-    nudge: g => b2Nudge(g), errNudge: g => b2Nudge(g),
-    outro: [['root', 'ต่อท่อกี่ต่อก็ได้ ข้อมูลไหลจากซ้ายไปขวาเหมือนสายพาน']],
-  },
-  {
-    id: 'B3', phase: 'B', title: 'ปิดเสียงบ่น', place: 'ทั้งเครื่อง', cwd: HOME,
-    arrive: fs => fs.tree('/var/backups', { '.old/': { 'flag.txt': 'FLAG{2>/dev/null_คือหลุมดำ}' } }),
-    intro: [['root', 'ไวรัสซ่อน flag.txt ไว้ที่ไหนสักแห่งในเครื่อง ลองค้นทั้งเครื่องตั้งแต่ / ดูเลย']],
-    mission: 'หา flag.txt ทั้งเครื่อง โดยให้จอสะอาด ไม่มีคำบ่น Permission denied',
-    hint1: ['find /', '2>/dev/null'], solution: 'find / -name flag.txt 2>/dev/null', cards: ['2>/dev/null'],
-    check: g => cleanFlag(g.res),
+    id: 'B2', phase: 'B', needs: fs => { if (!fs.exists(S + '/.virus_nest/mua_001.bin')) nest(fs); }, title: 'กวาดรังไวรัส', place: 'ในรังไวรัส', cwd: S + '/.virus_nest',
+    intro: [['root', 'ในรังมีไวรัสชื่อ mua_ เป็นร้อยตัว ปนกับไฟล์ log ลบทีละตัวไม่ไหวแน่'], ['root', '* แปลว่า "อะไรก็ได้" ใช้กับ rm ได้ด้วย ดูก่อนลบเหมือนเดิมนะ']],
+    mission: 'ลบไฟล์ทุกไฟล์ที่ชื่อขึ้นต้นด้วย mua_ (ไฟล์ log ต้องอยู่ครบ)',
     steps: [
-      ['ค้นหา flag.txt ทั้งเครื่อง (เริ่มที่ /)', g => g.hist.some(onlyFlag)],
-      ['ค้นอีกรอบให้จอสะอาด ไม่มีคำบ่นเลย', g => g.hist.some(cleanFlag)],
+      ['ดูรายชื่อก่อนลบ', g => sawOut(g, 'mua_001.bin'), { optional: true }],
+      ['ลบไวรัส mua_ ทั้งหมด', g => !g.fs.exists(S + '/.virus_nest/mua_001.bin') && !g.fs.exists(S + '/.virus_nest/mua_089.bin')],
+      ['ไฟล์ log ยังอยู่ครบ', g => !g.fs.exists(S + '/.virus_nest/mua_089.bin') && g.fs.exists(S + '/.virus_nest/log_001.tmp') && g.fs.exists(S + '/.virus_nest/log_048.tmp')],
     ],
-    // Searching from / always "fails" (exit 1) because of Permission denied, so these hints run on errors.
-    errNudge: g => {
-      const r = g.res;
-      if (/Permission denied/.test(r.stderr) && onlyFlag(r))
-        return 'เจอแล้ว! แต่จอเต็มไปด้วย Permission denied ข้อความบ่นพวกนี้ไหลออกทางช่องที่ 2 (stderr) คนละช่องกับผลลัพธ์ ต่อท้ายคำสั่งเดิมด้วย 2>/dev/null เพื่อเทคำบ่นลงหลุมดำ';
-      if (/Permission denied/.test(r.stderr))
-        return 'ค้นจาก / ถูกแล้ว แต่ยังไม่ได้บอกชื่อไฟล์ ใส่ -name flag.txt ด้วย';
-      if (r.cmds.some(c => c.name === 'find') && /No such file or directory/.test(r.stderr))
-        return 'find ต้องบอกที่เริ่มค้นก่อน แล้วค่อยบอกชื่อ: find <เริ่มจากไหน> -name <ชื่อไฟล์>  ภารกิจนี้ให้ค้นทั้งเครื่อง = เริ่มที่ /';
-    },
-    outro: [['root', '2> = ช่องข้อความบ่น (stderr) /dev/null = หลุมดำ ทิ้งลงไปแล้วหายเลย เหลือแต่ผลที่อยากได้']],
+    hint1: ['ls', 'rm', 'mua_*'], solution: 'ls mua_* → rm mua_*', cards: [],
+    check: g => [1, 45, 89].every(i => !g.fs.exists(`${S}/.virus_nest/mua_${String(i).padStart(3, '0')}.bin`)) && g.fs.exists(S + '/.virus_nest/log_001.tmp') && g.fs.exists(S + '/.virus_nest/log_048.tmp'),
+    fail: g => (!g.fs.exists(S + '/.virus_nest/log_001.tmp') || !g.fs.exists(S + '/.virus_nest/log_048.tmp')) && 'ไฟล์ log หายไปด้วย! * ตัวเดียวคือทุกไฟล์ ต้องมี mua_ อยู่ข้างหน้า กด "ย้อนเวลา"',
+    nudge: g => g.fs.exists(S + '/.virus_nest/mua_089.bin') && !g.fs.exists(S + '/.virus_nest/mua_001.bin') && 'ลบได้บางตัวแล้ว แต่ยังเหลืออีกเยอะ ใช้ mua_* ลบทีเดียวทั้งหมด',
+    outro: [['root', 'mua_* = ทุกชื่อที่ขึ้นต้นด้วย mua_ ลบร้อยไฟล์ในคำสั่งเดียว แต่ต้องดูก่อนลบทุกครั้งนะ']],
   },
   {
-    id: 'B4', phase: 'B', title: 'เก็บใส่ถัง', place: 'เครื่องครูสมใจ', cwd: HOME,
-    intro: [['kru', 'ครูอยากได้ "รายชื่อไฟล์ใหญ่เกิน 50MB ใน Downloads" เป็นไฟล์ชื่อ big_list.txt ไว้เปิดดูทีหลัง'], ['root', 'ใช้ > เทผลลงไฟล์แทนที่จะขึ้นจอ']],
-    mission: 'เก็บรายชื่อไฟล์ใน ~/Downloads ที่ใหญ่เกิน 50MB ลงไฟล์ big_list.txt',
-    hint1: ['find', '-size', '>'], solution: 'find ~/Downloads -type f -size +50M > big_list.txt', cards: ['>'],
-    check: g => bigOnly(g.fs.read(HOME + '/big_list.txt')),
+    id: 'B3', phase: 'B', title: 'ธงที่ไวรัสซ่อน', place: 'บ้านของเรา', cwd: HOME,
+    arrive: fs => fs.tree(HOME + '/Documents/.old', { 'flag.txt': 'FLAG{หาเจอด้วย find}' }),
+    intro: [['root', 'ไวรัสซ่อน flag.txt ไว้ที่ไหนสักแห่งในบ้านของเรา (~) ค้นให้เจอแล้วอ่านดู']],
+    mission: 'หาว่า flag.txt อยู่ที่ไหนในบ้าน (~) แล้วอ่านข้างใน',
+    steps: [['ค้นจนเห็นที่อยู่ของ flag.txt', g => g.hist.some(r => /\/flag\.txt/.test(r.stdout))], ['อ่าน flag.txt', g => sawOut(g, 'FLAG{')]],
+    hint1: ['find ~', '-name flag.txt', 'cat'], solution: 'find ~ -name flag.txt → cat ~/Documents/.old/flag.txt', cards: [],
+    check: g => g.hist.some(r => /\/flag\.txt/.test(r.stdout)) && sawOut(g, 'FLAG{'),
+    errNudge: g => g.res.cmds.some(c => c.name === 'find') && /No such file or directory/.test(g.res.stderr) && 'find ต้องบอกที่เริ่มค้นก่อน แล้วค่อยบอกชื่อ: find <เริ่มจากไหน> -name <ชื่อไฟล์>  บ้านของเราคือ ~',
+    outro: [['root', 'find บอกที่อยู่เต็มให้ เอาที่อยู่นั้นไปใส่ต่อท้าย cat ได้เลย']],
+  },
+  {
+    id: 'B4', phase: 'B', title: 'ไฟล์ไหนกินที่', place: 'เครื่องครูสมใจ', cwd: HOME,
+    intro: [['kru', 'เครื่องครูช้ามาก ใน Downloads มีไฟล์ใหญ่อะไรบ้างนะ'], ['root', 'ls -l โชว์ขนาดไฟล์ด้วย (ตัวเลขก่อนวันที่) ลองดูในโฟลเดอร์ Downloads']],
+    mission: 'ดูรายละเอียดไฟล์ใน ~/Downloads ให้เห็นขนาดของแต่ละไฟล์',
+    steps: [['ดูไฟล์ใน Downloads แบบมีขนาด', g => g.hist.some(r => r.cmds?.some(c => c.name === 'ls' && c.args.some(a => /^-[a-zA-Z]*l/.test(a))) && r.stdout.includes('ubuntu.iso'))]],
+    hint1: ['ls -l', '~/Downloads'], solution: 'ls -l ~/Downloads', cards: [],
+    check: g => g.hist.some(r => r.cmds?.some(c => c.name === 'ls' && c.args.some(a => /^-[a-zA-Z]*l/.test(a))) && r.stdout.includes('ubuntu.iso')),
+    nudge: g => g.res.stdout.includes('ubuntu.iso') && 'เห็นชื่อไฟล์แล้ว แต่ยังไม่เห็นขนาด ใส่ -l ด้วย',
+    outro: [['root', 'ตัวเลขยิ่งยาว ไฟล์ยิ่งใหญ่ ตัวใหญ่สามตัวคือ ubuntu.iso movie_night.mp4 old_backup.zip']],
+  },
+  {
+    id: 'B5', phase: 'B', title: 'เคลียร์ที่ให้ครู', place: 'เครื่องครูสมใจ', cwd: HOME,
+    intro: [['kru', 'ไฟล์ใหญ่สามไฟล์นั้นครูไม่ใช้แล้ว ลบได้เลย แต่ song.mp3 กับ homework.pdf เก็บไว้นะ']],
+    mission: 'ลบ ubuntu.iso, movie_night.mp4 และ old_backup.zip ใน ~/Downloads (song.mp3 กับ homework.pdf ต้องอยู่)',
     steps: [
-      ['กรองให้เหลือเฉพาะไฟล์ที่ใหญ่เกิน 50MB', g => g.hist.some(r => bigOnly(r.stdout)) || bigOnly(g.fs.read(HOME + '/big_list.txt'))],
-      ['เทผลลงไฟล์ big_list.txt ด้วย >', g => bigOnly(g.fs.read(HOME + '/big_list.txt'))],
+      [g => `ลบไฟล์ใหญ่ (${BIG.filter(f => !g.fs.exists(HOME + '/Downloads/' + f)).length}/3)`, g => BIG.every(f => !g.fs.exists(HOME + '/Downloads/' + f))],
+      ['song.mp3 กับ homework.pdf ยังอยู่', g => BIG.every(f => !g.fs.exists(HOME + '/Downloads/' + f)) && SMALL.every(f => g.fs.exists(HOME + '/Downloads/' + f))],
     ],
-    nudge: g => {
-      const t = g.fs.read(HOME + '/big_list.txt');
-      if (bigOnly(g.res.stdout)) return 'รายชื่อบนจอถูกแล้ว! แต่มันไหลขึ้นจอ ไม่ได้ลงไฟล์ เติม > ~/big_list.txt ต่อท้ายคำสั่งเดิม';
-      if (t != null && SMALL.some(f => t.includes(f)))
-        return 'big_list.txt มีแล้ว แต่ข้างในมีไฟล์เล็ก (song.mp3, homework.pdf) ปนมาด้วย เพราะ ls เอาทุกไฟล์ ต้องใช้คำสั่งที่กรองขนาดได้ (แบบด่าน 3-6) แล้วค่อยเทผลลงไฟล์ด้วย > (เขียนทับของเดิมได้เลย)';
-      if (t != null && !bigOnly(t)) return 'big_list.txt มีแล้ว แต่รายชื่อข้างในยังไม่ครบ ลอง cat big_list.txt ดู';
-      if (t == null && SMALL.some(f => g.res.stdout.includes(f))) return 'ls โชว์ทุกไฟล์ ทั้งเล็กทั้งใหญ่ ครูอยากได้เฉพาะไฟล์ที่ใหญ่เกิน 50MB ต้องกรองก่อน';
-    },
-    outro: [['root', 'สังเกตว่าไม่มีอะไรขึ้นจอ เพราะไหลลงไฟล์หมด ระวัง: > เขียนทับของเดิม >> ต่อท้าย']],
-  },
-  {
-    id: 'B5', phase: 'B', title: 'สายพานสั่งงาน', place: 'เครื่องครูสมใจ', cwd: HOME,
-    intro: [['kru', 'ครูเช็กรายชื่อใน big_list.txt แล้ว ลบได้ทั้งหมดเลย'], ['root', 'xargs = สายพาน เอาทุกคำที่ไหลมาในท่อไปต่อท้ายคำสั่ง ดูรายการก่อนนะ แล้วค่อยส่งเข้า xargs rm']],
-    mission: 'ลบทุกไฟล์ที่อยู่ในรายชื่อ big_list.txt โดยใช้ xargs',
-    steps: [['ส่งรายชื่อเข้า xargs rm', g => !g.fs.exists(HOME + '/Downloads/ubuntu.iso') && g.hist.some(r => r.line.includes('xargs'))], ['song.mp3 ยังอยู่', g => !g.fs.exists(HOME + '/Downloads/ubuntu.iso') && g.fs.exists(HOME + '/Downloads/song.mp3')]],
-    hint1: ['cat', '|', 'xargs rm'], solution: 'cat big_list.txt | xargs rm', cards: ['xargs'],
-    nudge: g => {
-      const r = g.res, names = r.cmds.map(c => c.name);
-      if (!g.fs.exists(HOME + '/big_list.txt') && g.fs.exists(HOME + '/Downloads/ubuntu.iso')) return 'ลบตัวรายชื่อ big_list.txt ไปแล้ว แต่ไฟล์ใหญ่ยังอยู่ครบ กด "ย้อนเวลา" แล้วส่ง "ข้อความในไฟล์" เข้า xargs rm แทน';
-      if (names.length === 1 && names[0] === 'cat' && r.stdout.includes('ubuntu.iso')) return 'เห็นรายชื่อครบแล้ว ทีนี้พิมพ์คำสั่งเดิม แล้วต่อท่อ | ส่งรายชื่อเข้า xargs rm';
-      if (!g.fs.exists(HOME + '/Downloads/ubuntu.iso') && !g.hist.some(h => h.line.includes('xargs'))) return 'ลบได้แล้ว แต่ด่านนี้อยากให้ลองสายพาน xargs กด "ย้อนเวลา" แล้วลองส่งรายชื่อเข้า xargs rm';
-    },
-    errNudge: g => /rm: missing operand/.test(g.res.stderr) && (g.res.line.includes('|')
-      ? 'rm ไม่อ่านของที่ไหลมาทางท่อ มันรับแต่ชื่อที่พิมพ์ต่อท้าย ต้องให้ xargs เป็นคนเอาชื่อจากท่อไปต่อท้ายให้: ... | xargs rm'
-      : 'xargs ไม่ได้รับรายชื่อจากท่อ ต้องมีคำสั่งทางซ้ายที่พ่นรายชื่อออกมาก่อน เช่น cat big_list.txt | ...'),
-    check: g => !g.fs.exists(HOME + '/Downloads/ubuntu.iso') && !g.fs.exists(HOME + '/Downloads/movie_night.mp4') && !g.fs.exists(HOME + '/Downloads/old_backup.zip') && g.fs.exists(HOME + '/Downloads/song.mp3') && g.hist.some(r => r.line.includes('xargs')),
-    fail: g => (!g.fs.exists(HOME + '/Downloads/song.mp3') || !g.fs.exists(HOME + '/Downloads/homework.pdf')) && 'ไฟล์ที่ไม่อยู่ในรายการหายไปด้วย! กด "ย้อนเวลา"',
-    outro: [['root', 'ถ้า xargs จบด้วย [123] แปลว่ามีคำสั่งที่มันสั่งไปพังอย่างน้อยหนึ่งตัว และระวังชื่อไฟล์มีช่องว่าง xargs จะหั่นเป็นสองชื่อ'], ['root', 'จบด่านสะพานแล้ว! เครื่องมือครบแล้ว ได้เวลาไปพาน้องล่ามกลับมา']],
+    hint1: ['cd', 'rm'], solution: 'cd Downloads → rm ubuntu.iso movie_night.mp4 old_backup.zip', cards: [],
+    check: g => BIG.every(f => !g.fs.exists(HOME + '/Downloads/' + f)) && SMALL.every(f => g.fs.exists(HOME + '/Downloads/' + f)),
+    fail: g => !SMALL.every(f => g.fs.exists(HOME + '/Downloads/' + f)) && 'ไฟล์ที่ครูให้เก็บหายไปด้วย! กด "ย้อนเวลา"',
+    outro: [['root', 'rm รับได้หลายชื่อในคำสั่งเดียว คั่นด้วยช่องว่าง'], ['root', 'เครื่องมือครบแล้ว ได้เวลาไปพาน้องล่ามกลับมา']],
   },
 
   // ================= RESCUE: get น้องล่าม out of the virus's quarantine =================
@@ -722,10 +678,10 @@ export const LEVELS = [
     intro: [['root', 'ไวรัสลากน้องล่ามที่หลับอยู่ไปขังไว้ที่ไหนสักแห่งในเครื่อง โฟลเดอร์ของน้องชื่อขึ้นต้นด้วย nong'], ['virus', 'หาให้เจอสิ ข้าซ่อนไว้ในที่ที่มนุษย์ไม่กล้าเข้า']],
     mission: 'หาว่าโฟลเดอร์ของน้องล่าม (ชื่อขึ้นต้นด้วย nong) ถูกขังอยู่ที่ไหนในเครื่อง',
     steps: [['ค้นทั้งเครื่อง หาชื่อที่ขึ้นต้นด้วย nong', g => sawOut(g, '/quarantine/nong_lam')]],
-    hint1: ['find /', '-name "nong*"', '2>/dev/null'], solution: 'find / -name "nong*" 2>/dev/null', cards: ['find -name "x*"'],
+    hint1: ['find /', '-name "nong*"'], solution: 'find / -name "nong*"', cards: ['find -name "x*"'],
     check: g => sawOut(g, '/quarantine/nong_lam'),
-    errNudge: g => /Permission denied/.test(g.res.stderr) && !g.res.stdout.includes('nong') && 'ค้นทั้งเครื่องถูกแล้ว แต่ต้องบอกชื่อด้วย -name และถ้ารู้แค่ต้นชื่อ ใช้ "nong*" (ดอกจัน = อะไรก็ได้ต่อจากนี้)',
-    outro: [['root', 'เจอแล้ว! /quarantine ห้องกักกันของไวรัส'], ['virus', 'เจอก็ไม่ได้แปลว่าจะเข้าได้นะ']],
+    errNudge: g => /Permission denied/.test(g.res.stderr) && !g.res.stdout.includes('nong') && 'ค้นทั้งเครื่องถูกแล้ว (Permission denied คือห้องที่เข้าไม่ได้ ไม่ต้องสนใจ) แต่ต้องบอกชื่อด้วย -name และถ้ารู้แค่ต้นชื่อ ใช้ "nong*" (ดอกจัน = อะไรก็ได้ต่อจากนี้)',
+    outro: [['root', 'เจอแล้ว! /quarantine ห้องกักกันของไวรัส บรรทัด Permission denied คือห้องที่เราไม่มีสิทธิ์เข้าไปค้น ข้ามได้'], ['virus', 'เจอก็ไม่ได้แปลว่าจะเข้าได้นะ']],
   },
   {
     id: 'R2', phase: 'R', title: 'กับดักหน้าห้องขัง', place: '/quarantine', cwd: HOME,
@@ -736,7 +692,8 @@ export const LEVELS = [
       [g => `ลบกับดัก .mua ทั้งหมด (${TRAPS.filter(p => !g.fs.exists(p)).length}/${TRAPS.length})`, g => TRAPS.every(p => !g.fs.exists(p))],
       ['น้องล่ามยังอยู่ครบ', g => TRAPS.every(p => !g.fs.exists(p)) && lamIntact(g.fs, '/quarantine/nong_lam')],
     ],
-    hint1: ['find', '-name "*.mua"', '-print', '-delete', 'sudo'], solution: 'sudo find /quarantine -name "*.mua" -print → sudo find /quarantine -name "*.mua" -delete', cards: ['find -delete'],
+    hint1: ['ls', 'sudo rm', '*.mua'], solution: 'ls /quarantine → sudo rm /quarantine/*.mua → ls /quarantine/gate → sudo rm /quarantine/gate/trap_06.mua', cards: [],
+    nudge: g => TRAPS.slice(0, 5).every(p => !g.fs.exists(p)) && g.fs.exists(TRAPS[5]) && 'เหลืออีกอันเดียว ซ่อนอยู่ในโฟลเดอร์ gate ลอง ls ดูข้างในก่อน',
     check: g => TRAPS.every(p => !g.fs.exists(p)) && lamIntact(g.fs, '/quarantine/nong_lam'),
     fail: g => !lamIntact(g.fs, '/quarantine/nong_lam') && 'ไฟล์ของน้องล่ามหายไปด้วย! กด "ย้อนเวลา"',
     errNudge: g => /Permission denied/.test(g.res.stderr) && g.res.cmds.some(c => ['rm', 'find'].includes(c.name) && !c.sudo) && 'ห้องขังเป็นของ root ลบของในนั้นต้องขอสิทธิ์แอดมินก่อน',
@@ -791,10 +748,10 @@ export const LEVELS = [
       ['ความทรงจำ .dat อยู่ครบ', g => BLOCKS.every(p => !g.fs.exists(p)) && MEMORIES.every(p => g.fs.exists(p))],
       ['รัน wake.sh อีกครั้ง', g => !!g.sh.flags.woke],
     ],
-    hint1: ['find', '-name "*.block"', '-print', '-delete', 'sudo', './wake.sh'],
-    solution: 'sudo find ~/nong_lam/brain -name "*.block" -print → sudo find ~/nong_lam/brain -name "*.block" -delete → cd ~/nong_lam → ./wake.sh', cards: [],
+    hint1: ['ls', 'sudo rm', '*.block', './wake.sh'],
+    solution: 'ls ~/nong_lam/brain → sudo rm ~/nong_lam/brain/*.block → cd ~/nong_lam → ./wake.sh', cards: [],
     check: g => !!g.sh.flags.woke && MEMORIES.every(p => g.fs.exists(p)),
-    fail: g => !MEMORIES.every(p => g.fs.exists(p)) && 'ความทรงจำของน้องล่ามหายไปด้วย! (ระวัง *block* จะโดน favorite_block_game.dat ด้วย) กด "ย้อนเวลา"',
+    fail: g => !MEMORIES.every(p => g.fs.exists(p)) && 'ความทรงจำของน้องล่ามหายไปด้วย! (*block* หรือ * เฉยๆ จะโดนความทรงจำด้วย ใช้ *.block) กด "ย้อนเวลา"',
     errNudge: g => /Permission denied/.test(g.res.stderr) && g.res.cmds.some(c => ['rm', 'find'].includes(c.name) && !c.sudo) && 'โฟลเดอร์ของน้องยังเป็นของ root (ย้ายมาด้วย sudo) ลบต้องขอสิทธิ์แอดมิน',
     cutsceneAfter: 'ending', lamWakes: true,
     outro: [],
