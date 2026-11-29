@@ -6,6 +6,9 @@ import { HOME } from './vfs.js';
 import { journal } from './journal.js';
 
 const S = HOME + '/school';
+// Phase 1 happens in one small folder so the first `ls` shows a handful of things, not the whole school
+// (cj, 2026-11-29). The rest of the school is already there next to it from the start.
+const START = S + '/start';
 
 // ---- helpers for checks ----
 const ranOk = (g, name, pred = () => true) => g.hist.some(r => r.cmds.some(c => c.name === name && c.code === 0 && pred(c)));
@@ -27,6 +30,21 @@ function b2Nudge(g) {
 const BIG = ['movie_night.mp4', 'ubuntu.iso', 'old_backup.zip'], SMALL = ['song.mp3', 'homework.pdf'];
 const bigOnly = t => !!t && BIG.every(f => t.includes(f)) && !SMALL.some(f => t.includes(f));
 const lastOut = g => (g.res ? g.res.stdout.replace(/\x1b\[[0-9;]*m/g, '').trim() : '');
+
+// ---- the .5 levels: how to talk to the machine in the phase that starts next ----
+// cj, 2026-11-29: a teaching level before every phase change (0.5, 1.5, 2.5, 3.5), placed before the checkpoint
+// quiz, all in the practice room ~/school/start/practice. Each step's third field may carry
+// { type: what to type (shown under the input and as its placeholder), hint: for steps that aren't typing,
+//   say: the coach's line when the step comes up }.
+const PRACTICE = START + '/practice';
+const README = 'ห้องซ้อม: ที่นี่ลองพิมพ์อะไรก็ได้ พังก็ไม่เป็นไร';
+const practiceRoom = fs => { fs.mkdirp(PRACTICE); if (!fs.isFile(PRACTICE + '/readme.txt')) fs.write(PRACTICE + '/readme.txt', README); };
+const norm = t => (t || '').replace(/\s+/g, '');
+// Commands that ran from a Thai sentence (translated), and how many different sentences did that.
+const thaiRuns = (g, name) => g.hist.filter(r => r.translated && /[\u0E00-\u0E7F]/.test(r.said || '') && r.cmds.some(c => c.name === name && c.code === 0));
+const waysSaid = (g, name) => new Set(thaiRuns(g, name).map(r => norm(r.said))).size;
+// Typed by the player (not run for them).
+const typedOk = (g, name) => g.hist.some(r => !r.translated && r.cmds.some(c => c.name === name && c.code === 0));
 
 const P1_ALIASES = {
   'การบ้าน': 'homework.txt', 'รูปรุ่น': 'class_photo.jpg', 'รูปหมู่': 'class_photo.jpg',
@@ -92,17 +110,45 @@ export const EG = {
   '2-5': ['ไปห้องสมุดด้วยที่อยู่เต็ม', 'ไปห้องสมุดด้วยที่อยู่เต็ม'],
   '2-6': ['ก๊อปโฟลเดอร์ club ทั้งโฟลเดอร์เป็น club_bak', 'ก๊อปโฟลเดอร์ club ทั้งโฟลเดอร์เป็น club_bak', 'ก๊อปโฟลเดอร์ club ทั้งโฟลเดอร์เป็น club_bak'],
   '2-7': ['เปลี่ยนชื่อ rpeort.txt เป็น report.txt', 'เปลี่ยนชื่อ rpeort.txt เป็น report.txt'],
-  '2-8': ['ค้นหาไฟล์ที่ชื่อมีคำว่า grade'],
+  '2-8': ['ค้นหาไฟล์ชื่อ grades.txt', 'ค้นหาทุกไฟล์ที่ชื่อมีคำว่า grade'],
   '2-9': ['หาไฟล์ที่ชื่อมีคำว่า mua', 'ลบไฟล์ mua_king.bin', 'ปิดเครื่อง'],
 };
 
 export const LEVELS = [
   // ================= PHASE 1 =================
+  // 0.5: phase 1 = say it in Thai, any way you like. Longer on purpose (cj): the same wish said several ways, then
+  // a chain of everyday ones (look, go in, make a file, look again, come out).
   {
-    id: '1-1', phase: 1, cutsceneBefore: 'intro', title: 'ตื่นมาในห้องคอม', place: 'ห้องคอม ม.4/2 — 07:12 น.', cwd: S,
+    id: '0.5', tutorial: true, phase: 1, cutsceneBefore: 'intro', title: 'ห้องซ้อม: พูดภาษาไทยได้เลย', place: 'ห้องคอม ม.4/2 เวลา 07:10 น.', cwd: START,
+    needs: practiceRoom, aliases: { 'ห้องซ้อม': 'practice' },
+    intro: [
+      ['lam', 'เฮ้! เราชื่อน้องล่าม เป็นล่ามประจำเครื่องป้าเซิร์ฟ ก่อนลุยกัน มาซ้อมคุยกับเครื่องก่อนนะ'],
+      ['lam', 'เครื่องนี้ฟังภาษาไทยไม่ออก แต่เราแปลให้ได้ ในช่องพิมพ์มีตัวอย่างสีเทาอยู่ พิมพ์ทับตามนั้นเลย แล้วกด Enter'],
+    ],
+    mission: 'ซ้อมบอกน้องล่ามเป็นภาษาไทย ทำตามรายการทีละข้อ',
+    steps: [
+      ['บอกว่าอยากดูไฟล์', g => waysSaid(g, 'ls') >= 1, { type: 'ดูไฟล์' }],
+      ['บอกเรื่องเดิมอีกแบบ', g => waysSaid(g, 'ls') >= 2, { type: 'มีอะไรบ้าง',
+        say: 'เห็นไหม! เราแปลเป็น ls ให้ เครื่องเลยโชว์ของในห้อง ทีนี้ลองบอกเรื่องเดิมด้วยคำอื่นดู' }],
+      ['บอกแบบภาษาพูด', g => waysSaid(g, 'ls') >= 3, { type: 'ขอดูของในห้องหน่อยดิ',
+        say: 'ได้เหมือนกัน! พูดแบบไหนก็ได้ ภาษาพูดก็ได้ ลองแบบกันเองดู' }],
+      ['เข้าไปในห้องซ้อม (practice)', g => g.sh.cwd === PRACTICE || g.hist.some(r => r.cwd === PRACTICE), { type: 'เข้าไปในห้อง practice',
+        say: 'เก่งมาก ทีนี้ลองสั่งต่อกันหลายเรื่อง เริ่มจากเดินเข้าห้องซ้อม practice' }],
+      ['สร้างไฟล์ชื่อ hello.txt', g => g.fs.isFile(PRACTICE + '/hello.txt'), { type: 'สร้างไฟล์ชื่อ hello.txt',
+        say: 'สังเกตบรรทัดสีเขียว ~/school/start/practice เปลี่ยนตามว่าเราอยู่ห้องไหน ทีนี้สร้างไฟล์ใหม่ในห้องนี้' }],
+      ['ดูอีกรอบว่ามี hello.txt แล้ว', g => g.hist.some(r => r.cmds.some(c => c.name === 'ls') && r.stdout.includes('hello.txt')), { type: 'ดูไฟล์',
+        say: 'เงียบไปใช่ไหม? ไม่ได้พังนะ ใน Linux ถ้าไม่มีอะไรตอบกลับ ส่วนมากแปลว่าสำเร็จ ลองดูของในห้องอีกรอบ' }],
+      ['ออกจากห้องซ้อม', g => g.hist.some(r => r.cwd === PRACTICE) && g.sh.cwd === START, { type: 'ออกจากห้องนี้',
+        say: 'มี hello.txt แล้ว! ข้อสุดท้าย เดินออกจากห้องซ้อม' }],
+    ],
+    hint1: ['ls', 'cd', 'touch'], solution: 'ls → cd practice → touch hello.txt → ls → cd ..', cards: [],
+    check: g => g.fs.isFile(PRACTICE + '/hello.txt') && g.hist.some(r => r.cwd === PRACTICE) && g.sh.cwd === START && waysSaid(g, 'ls') >= 3,
+    outro: [['lam', 'คล่องแล้ว! อยากทำอะไรก็บอกเราเป็นภาษาไทย เราแปลแล้วสั่งเครื่องให้ บรรทัดสีเทาใต้คำสั่งคือคำสั่งจริงที่เราแปล แอบจำไว้นะ']],
+  },
+  {
+    id: '1-1', phase: 1, title: 'ตื่นมาในห้องคอม', place: 'ห้องคอม ม.4/2 เวลา 07:12 น.', cwd: START,
     aliases: P1_ALIASES,
     intro: [
-      ['lam', 'เฮ้! เราชื่อน้องล่าม เป็นล่ามประจำเครื่องป้าเซิร์ฟ 🐧'],
       ['lam', 'เมื่อคืนไวรัสมั่วซั่วบุกมา จอเลยเหลือแต่ดำๆ แบบนี้ ไม่ต้องกลัวนะ ที่นี่ลองผิดได้ ไม่มีวันพัง'],
       ['lam', 'บอกเรามาเป็นภาษาไทยเลยว่าอยากทำอะไร เช่น อยากรู้ว่าในห้องนี้มีอะไรบ้าง'],
     ],
@@ -113,60 +159,60 @@ export const LEVELS = [
     outro: [['lam', 'เห็นไหม! คำสั่งจริงคือ ls (ย่อมาจาก list) คนใช้ Linux จริงพิมพ์แค่ 2 ตัวนี้เอง ...เอ๊ะ virus.exe คืออะไรน่ะ?!']],
   },
   {
-    id: '1-2', target: S + '/teachers_room', phase: 1, title: 'ไปห้องพักครู', place: 'ห้องคอม ม.4/2', cwd: S,
+    id: '1-2', target: START + '/teachers_room', phase: 1, title: 'ไปห้องพักครู', place: 'ห้องคอม ม.4/2', cwd: START,
     aliases: P1_ALIASES,
     intro: [['kru', 'ฮัลโหล~ ครูสมใจเองจ้า มาหาครูที่ห้องพักครูหน่อย มีเรื่องด่วน!']],
     mission: 'เข้าไปในห้องพักครู (teachers_room)',
-    steps: [['ดูก่อนว่าห้องพักครูอยู่ตรงไหน', g => ranOk(g, 'ls') || g.sh.cwd === S + '/teachers_room'], ['เข้าไปในห้องพักครู', g => g.sh.cwd === S + '/teachers_room']],
+    steps: [['ดูก่อนว่าห้องพักครูอยู่ตรงไหน', g => ranOk(g, 'ls') || g.sh.cwd === START + '/teachers_room'], ['เข้าไปในห้องพักครู', g => g.sh.cwd === START + '/teachers_room']],
     hint1: ['cd'], solution: 'cd teachers_room', cards: ['cd'],
-    check: g => g.sh.cwd === S + '/teachers_room',
-    outro: [['lam', 'cd ย่อมาจาก change directory = ย้ายไปอยู่ในโฟลเดอร์อื่น สังเกตไหมว่า prompt เปลี่ยนเป็น ~/school/teachers_room แล้ว']],
+    check: g => g.sh.cwd === START + '/teachers_room',
+    outro: [['lam', 'cd ย่อมาจาก change directory = ย้ายไปอยู่ในโฟลเดอร์อื่น สังเกตไหมว่า prompt เปลี่ยนเป็น ~/school/start/teachers_room แล้ว']],
   },
   {
-    id: '1-3', phase: 1, title: 'จดหมายจากครู', place: 'ห้องพักครู', cwd: S + '/teachers_room',
+    id: '1-3', phase: 1, title: 'จดหมายจากครู', place: 'ห้องพักครู', cwd: START + '/teachers_room',
     aliases: P1_ALIASES,
     intro: [['lam', 'ครูไม่อยู่แฮะ แต่มีจดหมายวางไว้บนโต๊ะ ลองให้เราอ่านให้ฟังสิ']],
     mission: 'อ่านจดหมายที่ครูทิ้งไว้',
     steps: [['ดูว่ามีจดหมายอะไรบ้าง', g => ranOk(g, 'ls') || sawOut(g, 'ช่วยด้วย')], ['อ่านจดหมาย', g => sawOut(g, 'ช่วยด้วย')]],
     hint1: ['cat'], solution: 'cat letter.txt', cards: ['cat'],
     check: g => sawOut(g, 'ช่วยด้วย'),
-    outro: [['lam', 'cat = แสดงเนื้อหาไฟล์ออกมาบนจอ (มาจาก concatenate แต่จำง่ายๆ ว่าแมวอ่านจดหมายให้ฟัง 🐱)'], ['kru', 'ไฟล์เกรดหายจริงๆ นะ! แต่ก่อนอื่นเก็บไฟล์สำคัญให้ปลอดภัยก่อน']],
+    outro: [['lam', 'cat = แสดงเนื้อหาไฟล์ออกมาบนจอ (มาจาก concatenate แต่จำง่ายๆ ว่าแมวอ่านจดหมายให้ฟัง)'], ['kru', 'ไฟล์เกรดหายจริงๆ นะ! แต่ก่อนอื่นเก็บไฟล์สำคัญให้ปลอดภัยก่อน']],
   },
   {
-    id: '1-4', phase: 1, title: 'สร้างที่หลบภัย', place: 'ห้องคอม ม.4/2', cwd: S,
+    id: '1-4', phase: 1, title: 'สร้างที่หลบภัย', place: 'ห้องคอม ม.4/2', cwd: START,
     aliases: P1_ALIASES,
     intro: [['lam', 'ไวรัสกำลังลาม! เราต้องมีโฟลเดอร์ไว้หลบภัย ตั้งชื่อว่า backup ดีไหม'], ['lam', 'สร้างเสร็จแล้วลองสั่งสร้างซ้ำอีกรอบนะ อยากให้ดูว่าเครื่องจะบ่นว่าอะไร']],
     mission: 'สร้างโฟลเดอร์ชื่อ backup แล้วลองสั่งสร้างซ้ำอีกรอบ ดูว่าเครื่องบ่นว่าอะไร',
     hint1: ['mkdir'], solution: 'mkdir backup  (แล้วสั่งซ้ำอีกที)', cards: ['mkdir'],
-    check: g => g.fs.isDir(S + '/backup') && sawErr(g, 'File exists'),
-    steps: [['สร้างโฟลเดอร์ backup', g => g.fs.isDir(S + '/backup')], ['สั่งสร้างซ้ำ แล้วดูว่าเครื่องบ่นอะไร', g => sawErr(g, 'File exists')]],
-    nudge: g => g.fs.isDir(S + '/backup') && 'สร้างได้แล้ว! ทีนี้ลองสั่งสร้าง backup ซ้ำอีกรอบดูสิ เครื่องจะบ่นว่าอะไร',
+    check: g => g.fs.isDir(START + '/backup') && sawErr(g, 'File exists'),
+    steps: [['สร้างโฟลเดอร์ backup', g => g.fs.isDir(START + '/backup')], ['สั่งสร้างซ้ำ แล้วดูว่าเครื่องบ่นอะไร', g => sawErr(g, 'File exists')]],
+    nudge: g => g.fs.isDir(START + '/backup') && 'สร้างได้แล้ว! ทีนี้ลองสั่งสร้าง backup ซ้ำอีกรอบดูสิ เครื่องจะบ่นว่าอะไร',
     outro: [['lam', 'mkdir = make directory แล้ว error เมื่อกี้อ่านแบบนี้: mkdir (ใครบ่น) : backup (เรื่องอะไร) : File exists (เพราะมีอยู่แล้ว) ง่ายนิดเดียว!']],
   },
   {
-    id: '1-5', phase: 1, needs: fs => fs.mkdirp(S + '/backup'), title: 'สำรองการบ้าน', place: 'ห้องคอม ม.4/2', cwd: S,
+    id: '1-5', phase: 1, needs: fs => fs.mkdirp(START + '/backup'), title: 'สำรองการบ้าน', place: 'ห้องคอม ม.4/2', cwd: START,
     aliases: P1_ALIASES,
     intro: [['lam', 'การบ้านของทั้งห้องอยู่ใน homework.txt ก๊อปเก็บไว้ในที่หลบภัยก่อนไวรัสมาแก้!']],
     mission: 'ก๊อปการบ้าน (homework.txt) ไปไว้ในโฟลเดอร์ backup โดยต้นฉบับยังอยู่',
-    steps: [['ก๊อป homework.txt ไปไว้ใน backup', g => g.fs.isFile(S + '/backup/homework.txt')], ['ต้นฉบับยังอยู่ที่เดิม', g => g.fs.isFile(S + '/backup/homework.txt') && g.fs.isFile(S + '/homework.txt')]],
+    steps: [['ก๊อป homework.txt ไปไว้ใน backup', g => g.fs.isFile(START + '/backup/homework.txt')], ['ต้นฉบับยังอยู่ที่เดิม', g => g.fs.isFile(START + '/backup/homework.txt') && g.fs.isFile(START + '/homework.txt')]],
     hint1: ['cp'], solution: 'cp homework.txt backup/', cards: ['cp'],
-    check: g => g.fs.isFile(S + '/backup/homework.txt') && g.fs.isFile(S + '/homework.txt'),
-    fail: g => !g.fs.isFile(S + '/homework.txt') && 'การบ้านต้นฉบับหายไปจากที่เดิม! ภารกิจให้ก๊อป (ต้นฉบับต้องอยู่) ไม่ใช่ย้าย กด "ย้อนเวลา" แล้วลองใหม่',
+    check: g => g.fs.isFile(START + '/backup/homework.txt') && g.fs.isFile(START + '/homework.txt'),
+    fail: g => !g.fs.isFile(START + '/homework.txt') && 'การบ้านต้นฉบับหายไปจากที่เดิม! ภารกิจให้ก๊อป (ต้นฉบับต้องอยู่) ไม่ใช่ย้าย กด "ย้อนเวลา" แล้วลองใหม่',
     outro: [['lam', 'cp = copy ต้องบอกสองอย่างเสมอ: เอาอะไร แล้วไปไว้ที่ไหน']],
   },
   {
-    id: '1-6', phase: 1, needs: fs => fs.mkdirp(S + '/photos'), title: 'ย้ายรูปรุ่น', place: 'ห้องคอม ม.4/2', cwd: S,
+    id: '1-6', phase: 1, needs: fs => fs.mkdirp(START + '/photos'), title: 'ย้ายรูปรุ่น', place: 'ห้องคอม ม.4/2', cwd: START,
     aliases: P1_ALIASES,
-    intro: [['virus', 'หึหึ... รูปรุ่นนี่ดูน่าอร่อยจัง 👾'], ['lam', 'ไม่นะ! ย้ายรูปรุ่นไปไว้ในอัลบั้ม photos ด่วน!']],
+    intro: [['virus', 'หึหึ... รูปรุ่นนี่ดูน่าอร่อยจัง'], ['lam', 'ไม่นะ! ย้ายรูปรุ่นไปไว้ในอัลบั้ม photos ด่วน!']],
     mission: 'ย้ายรูปรุ่น (class_photo.jpg) ไปไว้ในโฟลเดอร์ photos',
-    steps: [['รูปไปอยู่ใน photos แล้ว', g => g.fs.isFile(S + '/photos/class_photo.jpg')], ['ที่เดิมไม่เหลือรูปแล้ว (ย้าย ไม่ใช่ก๊อป)', g => g.fs.isFile(S + '/photos/class_photo.jpg') && !g.fs.exists(S + '/class_photo.jpg')]],
+    steps: [['รูปไปอยู่ใน photos แล้ว', g => g.fs.isFile(START + '/photos/class_photo.jpg')], ['ที่เดิมไม่เหลือรูปแล้ว (ย้าย ไม่ใช่ก๊อป)', g => g.fs.isFile(START + '/photos/class_photo.jpg') && !g.fs.exists(START + '/class_photo.jpg')]],
     hint1: ['mv'], solution: 'mv class_photo.jpg photos/', cards: ['mv'],
-    check: g => g.fs.isFile(S + '/photos/class_photo.jpg') && !g.fs.exists(S + '/class_photo.jpg'),
-    nudge: g => g.fs.isFile(S + '/photos/class_photo.jpg') && g.fs.exists(S + '/class_photo.jpg') && 'ก๊อปไปไว้ใน photos แล้ว แต่รูปต้นฉบับยังวางอยู่ที่เดิมให้ไวรัสกิน! ก๊อป = ของเดิมยังอยู่ ภารกิจนี้ต้อง "ย้าย"',
+    check: g => g.fs.isFile(START + '/photos/class_photo.jpg') && !g.fs.exists(START + '/class_photo.jpg'),
+    nudge: g => g.fs.isFile(START + '/photos/class_photo.jpg') && g.fs.exists(START + '/class_photo.jpg') && 'ก๊อปไปไว้ใน photos แล้ว แต่รูปต้นฉบับยังวางอยู่ที่เดิมให้ไวรัสกิน! ก๊อป = ของเดิมยังอยู่ ภารกิจนี้ต้อง "ย้าย"',
     outro: [['lam', 'mv = move ต่างจาก cp ตรงที่ของเดิมหายไปจากที่เก่าเลย']],
   },
   {
-    id: '1-7', phase: 1, title: 'ตามหาไฟล์เกรด', place: 'ห้องคอม ม.4/2', cwd: S,
+    id: '1-7', phase: 1, title: 'ตามหาไฟล์เกรด', place: 'ห้องคอม ม.4/2', cwd: START,
     aliases: P1_ALIASES,
     intro: [['kru', 'ไฟล์เกรดของครูชื่อมีคำว่า grade อยู่ แต่ไวรัสซ่อนไว้ลึกมาก หาให้ครูหน่อยนะ']],
     mission: 'หาไฟล์เกรดของครู (ชื่อมีคำว่า grade) ว่าซ่อนอยู่ตรงไหน',
@@ -176,7 +222,7 @@ export const LEVELS = [
     outro: [['kru', 'เจอแล้ว! อยู่ที่ old/2569/term1/grades.txt นี่เอง ขอบใจมากจ้า'], ['lam', 'find = ค้นหา *grade* แปลว่า "อะไรก็ได้ที่มีคำว่า grade อยู่ตรงกลาง"']],
   },
   {
-    id: '1-8', phase: 1, title: 'ห้องข้อสอบลับ', place: 'ห้องพักครู', cwd: S + '/teachers_room', password: 'pass123',
+    id: '1-8', phase: 1, title: 'ห้องข้อสอบลับ', place: 'ห้องพักครู', cwd: START + '/teachers_room', password: 'pass123',
     aliases: P1_ALIASES,
     intro: [
       ['kru', 'ไวรัสอาจแก้ข้อสอบพรุ่งนี้! ช่วยเช็กไฟล์ exam.txt ให้ครูที'],
@@ -189,27 +235,52 @@ export const LEVELS = [
     outro: [['root', 'sudo = "ทำในนามแอดมิน" ตอนพิมพ์รหัสจะไม่มีอะไรขึ้นจอ เป็นเรื่องปกติ พลังมากต้องรับผิดชอบมากนะน้อง']],
   },
   {
-    id: '1-9', phase: 1, boss: true, title: 'มินิบอส: ปิดคอมดิ!', place: 'ห้องคอม ม.4/2', cwd: S, password: 'pass123',
+    id: '1-9', phase: 1, boss: true, title: 'มินิบอส: ปิดคอมดิ!', place: 'ห้องคอม ม.4/2', cwd: START, password: 'pass123',
     aliases: P1_ALIASES,
     intro: [
-      ['virus', 'ข้ายังอยู่! virus.exe จะกินเครื่องนี้ทั้งเครื่อง 👾👾'],
+      ['virus', 'ข้ายังอยู่! virus.exe จะกินเครื่องนี้ทั้งเครื่อง'],
       ['lam', 'ลบไวรัสทิ้ง แล้วปิดเครื่องตัดการเชื่อมต่อเลย! (ปิดเครื่องต้องใช้สิทธิ์แอดมินนะ รหัส pass123)'],
     ],
     mission: 'ลบ virus.exe แล้วปิดเครื่อง',
     hint1: ['rm', 'sudo', 'poweroff'], solution: 'rm virus.exe  แล้ว  sudo poweroff', cards: ['rm', 'poweroff'],
-    check: g => !g.fs.exists(S + '/virus.exe') && g.sh.flags.poweroff,
-    steps: [['ลบ virus.exe', g => !g.fs.exists(S + '/virus.exe')], ['ปิดเครื่อง', g => g.sh.flags.poweroff]],
-    outro: [['lam', 'รอดแล้ว!! rm = remove (ลบแล้วหายเลย ไม่มีถังขยะ) poweroff = ปิดเครื่อง ครบ 10 คำสั่งแล้ว เก่งมาก!'], ['virus', '...ข้าจะกลับมา และคราวหน้าข้าจะกัดล่ามของเจ้า 👾']],
+    check: g => !g.fs.exists(START + '/virus.exe') && g.sh.flags.poweroff,
+    steps: [['ลบ virus.exe', g => !g.fs.exists(START + '/virus.exe')], ['ปิดเครื่อง', g => g.sh.flags.poweroff]],
+    outro: [['lam', 'รอดแล้ว!! rm = remove (ลบแล้วหายเลย ไม่มีถังขยะ) poweroff = ปิดเครื่อง ครบ 10 คำสั่งแล้ว เก่งมาก!'], ['virus', '...ข้าจะกลับมา และคราวหน้าข้าจะกัดล่ามของเจ้า']],
   },
 
   // ================= PHASE 2: ห้องเรียนน้องล่าม =================
   // น้องล่าม can't run anything any more, only teach: say what you want in Thai, get the command with every part
   // explained, then type it yourself. One idea per level, everything phase 3 relies on.
+  // 1.5: phase 2 = ask in Thai, get the command on a card, type it yourself.
   {
-    id: '2-1', phase: 2, title: 'เปิดไฟดูห้อง', place: 'เช้าวันที่สอง — ตึกเรียน', cwd: S,
-    arrive: fs => bite(fs, 'วันที่สอง: ไวรัสกัดมือ — สั่งเครื่องแทนเพื่อนไม่ได้แล้ว แต่ยังสอนได้'),
+    id: '1.5', tutorial: true, phase: 2, title: 'ห้องซ้อม: ถามแล้วพิมพ์เอง', place: 'ห้องซ้อม', cwd: START,
+    needs: practiceRoom, aliases: { 'ห้องซ้อม': 'practice' },
     intro: [
-      ['virus', 'ข้ากัดมือล่ามไปแล้ว! ต่อไปนี้มันสั่งเครื่องแทนเจ้าไม่ได้อีก 👾'],
+      ['lam', 'จากนี้ไปเราสั่งเครื่องแทนไม่ได้แล้ว แต่ยังสอนได้! ถามเราเป็นภาษาไทย เราจะบอกคำสั่ง แล้วเธอพิมพ์เอง'],
+      ['lam', 'มาซ้อมกันก่อน ลองถามว่าดูของในห้องทำยังไง'],
+    ],
+    mission: 'ซ้อมถามน้องล่าม แล้วพิมพ์คำสั่งที่น้องบอกด้วยตัวเอง',
+    steps: [
+      ['ถามน้องล่ามว่าดูของในห้องยังไง', g => g.asked >= 1, { type: 'ดูว่ามีไฟล์อะไรบ้างทำยังไง' }],
+      ['พิมพ์คำสั่งในการ์ดเอง', g => g.asked >= 1 && typedOk(g, 'ls'), { type: 'ls',
+        say: 'การ์ดบอกว่า ls ทีนี้พิมพ์ ls เองในช่องพิมพ์ แล้วกด Enter' }],
+      ['ถามว่าเข้าห้องซ้อมยังไง', g => g.asked >= 2, { type: 'เข้าห้อง practice ยังไง',
+        say: 'ใช่แล้ว! ถาม แล้วพิมพ์เอง แบบนี้แหละ ถามเรื่องต่อไปเลย' }],
+      ['เติมชื่อห้องในช่องว่าง แล้วพิมพ์เอง', g => g.hist.some(r => !r.translated && r.cwd === PRACTICE), { type: 'cd practice',
+        say: 'การ์ดรอบนี้มีช่องว่าง ___ ตรงนั้นคือชื่อห้องที่เธอต้องเติมเอง ถ้าไม่ไหวถามเราซ้ำอีกรอบ จะได้คำสั่งเต็ม' }],
+      ['ถามว่าอ่านไฟล์ readme.txt ยังไง', g => g.asked >= 3, { type: 'อ่านไฟล์ readme.txt ยังไง',
+        say: 'เข้ามาแล้ว! ข้อสุดท้าย ถามแล้วพิมพ์เองอีกรอบ' }],
+      ['พิมพ์คำสั่งอ่านไฟล์เอง', g => typedOk(g, 'cat') && g.hist.some(r => r.stdout.includes('ห้องซ้อม')), { type: 'cat readme.txt' }],
+    ],
+    hint1: ['ls', 'cd', 'cat'], solution: 'ls → cd practice → cat readme.txt', cards: [],
+    check: g => g.asked >= 3 && g.hist.some(r => !r.translated && r.cwd === PRACTICE) && typedOk(g, 'cat') && g.hist.some(r => r.stdout.includes('ห้องซ้อม')),
+    outro: [['lam', 'นี่แหละวิธีเล่นเฟส 2 ติดเมื่อไหร่ถาม เราสอนให้ แต่มือที่พิมพ์ต้องเป็นของเธอ']],
+  },
+  {
+    id: '2-1', phase: 2, title: 'เปิดไฟดูห้อง', place: 'เช้าวันที่สอง ที่ตึกเรียน', cwd: S,
+    arrive: fs => bite(fs, 'วันที่สอง: ไวรัสกัดมือ สั่งเครื่องแทนเพื่อนไม่ได้แล้ว แต่ยังสอนได้'),
+    intro: [
+      ['virus', 'ข้ากัดมือล่ามไปแล้ว! ต่อไปนี้มันสั่งเครื่องแทนเจ้าไม่ได้อีก'],
       ['lam', 'แง... เรากดคำสั่งเองไม่ได้แล้ว แต่ยังสอนได้นะ! บอกเป็นภาษาไทยว่าอยากทำอะไร เราจะบอกคำสั่งพร้อมอธิบายทุกส่วน แล้วเธอพิมพ์เอง'],
       ['lam', 'เริ่มจากง่ายสุด: ลองถามเราว่า "ดูไฟล์ในห้องนี้" แล้วพิมพ์ตามดูสิ'],
     ],
@@ -286,7 +357,7 @@ export const LEVELS = [
   {
     id: '2-7', phase: 2, title: 'ย้าย = เปลี่ยนชื่อ', place: 'ห้องชมรม', cwd: S,
     arrive: fs => rename(fs, S + '/report.txt', S + '/rpeort.txt'),   // the virus swaps two letters
-    intro: [['virus', 'ข้าสลับตัวอักษรชื่อรายงานเล่น อ่านออกไหมล่ะ 👾'], ['lam', 'rpeort.txt ต้องเป็น report.txt! ใน Linux ไม่มีคำสั่ง "เปลี่ยนชื่อ" แยก ลองถามเราดู']],
+    intro: [['virus', 'ข้าสลับตัวอักษรชื่อรายงานเล่น อ่านออกไหมล่ะ'], ['lam', 'rpeort.txt ต้องเป็น report.txt! ใน Linux ไม่มีคำสั่ง "เปลี่ยนชื่อ" แยก ลองถามเราดู']],
     mission: 'เปลี่ยนชื่อ rpeort.txt เป็น report.txt',
     steps: [
       ['มี report.txt แล้ว', g => g.fs.isFile(S + '/report.txt')],
@@ -299,11 +370,16 @@ export const LEVELS = [
   },
   {
     id: '2-8', phase: 2, title: 'ค้นหาแบบมือโปร', place: 'ตึกเรียน', cwd: S,
-    intro: [['kru', 'ไฟล์เกรดชื่อมีคำว่า grade ซ่อนอยู่ลึกมาก ช่วยหาให้ครูทีจ้า'], ['lam', 'คำสั่งค้นหามีหลายส่วน ถามเราแล้วอ่านคำอธิบายทีละส่วนนะ']],
-    mission: 'ค้นหาไฟล์ที่ชื่อมีคำว่า grade ในตึกนี้ (ทุกห้องข้างใน)',
-    steps: [['ค้นหาจนเห็นที่อยู่ของไฟล์เกรด', g => sawOut(g, 'old/2569/term1/grades.txt')]],
-    hint1: ['find', '.', '-name', '"*grade*"'], solution: 'find . -name "*grade*"', cards: ['find -name'],
-    check: g => sawOut(g, 'old/2569/term1/grades.txt'),
+    // One new thing per step (cj: phase 2 too hard): first find with an exact name, then the * wildcard in quotes.
+    arrive: fs => fs.write(START + '/old/2568/term2/grade_m3.csv', 'ชื่อ,คะแนน\nเด็กชายเอ,78\nเด็กหญิงบี,85\n'),
+    intro: [['kru', 'ไฟล์เกรดของครูซ่อนอยู่ลึกมาก มีทั้ง grades.txt และไฟล์เกรดอีกไฟล์ที่ครูจำชื่อไม่ได้ ช่วยหาให้ครูทีจ้า'], ['lam', 'เริ่มจากค้นด้วยชื่อเต็ม grades.txt ก่อน ถามเราได้เลย']],
+    mission: 'หาไฟล์เกรดทั้งสองไฟล์ในตึกนี้ (ทุกห้องข้างใน)',
+    steps: [
+      ['ค้นด้วยชื่อเต็ม grades.txt จนเห็นที่อยู่', g => g.hist.some(r => !r.line.includes('*') && r.stdout.includes('old/2569/term1/grades.txt'))],
+      ['ค้นทุกไฟล์ที่ชื่อมีคำว่า grade (ใช้ *)', g => sawOut(g, 'grade_m3.csv')],
+    ],
+    hint1: ['find', '.', '-name', '"*grade*"'], solution: 'find . -name grades.txt → find . -name "*grade*"', cards: ['find -name'],
+    check: g => g.hist.some(r => !r.line.includes('*') && r.stdout.includes('old/2569/term1/grades.txt')) && sawOut(g, 'grade_m3.csv'),
     outro: [
       ['lam', 'find = ค้น . = เริ่มจากห้องนี้ (และทุกห้องข้างใน) -name = ค้นจากชื่อ'],
       ['lam', '"*grade*" = ชื่ออะไรก็ได้ที่มี grade อยู่ * แปลว่า "อะไรก็ได้" และครอบด้วย "..." เพื่อให้ find ได้ดอกจันไปใช้เอง'],
@@ -311,9 +387,9 @@ export const LEVELS = [
   },
   {
     id: '2-9', phase: 2, boss: true, title: 'มินิบอส: ไล่ไวรัสจากโรงยิม', place: 'โรงยิม', cwd: S, password: 'pass123',
-    arrive: fs => fs.write(S + '/gym/locker_12/mua_king.bin', '👑👾'),
+    arrive: fs => fs.write(S + '/gym/locker_12/mua_king.bin', 'MUA KING was here'),
     intro: [
-      ['virus', 'ราชาไวรัสซ่อนอยู่ในโรงยิม หาข้าให้เจอสิ! 👑👾'],
+      ['virus', 'ราชาไวรัสซ่อนอยู่ในโรงยิม หาข้าให้เจอสิ!'],
       ['lam', 'ทบทวนทั้งเฟส: หาไฟล์ที่ชื่อมี mua → เดินไปที่ห้องนั้น → ลบมัน → ปิดเครื่อง (ใช้สิทธิ์แอดมิน รหัส pass123)'],
     ],
     mission: 'หาไฟล์ไวรัส (ชื่อมีคำว่า mua) ลบมัน แล้วปิดเครื่อง',
@@ -325,13 +401,35 @@ export const LEVELS = [
     hint1: ['find', 'cd', 'rm', 'sudo poweroff'], solution: 'find . -name "*mua*" → rm gym/locker_12/mua_king.bin → sudo poweroff', cards: [],
     check: g => !g.fs.exists(S + '/gym/locker_12/mua_king.bin') && g.fs.isFile(S + '/gym/locker_01/shoes.txt') && g.sh.flags.poweroff,
     fail: g => !g.fs.exists(S + '/gym/locker_01/shoes.txt') && 'ของในล็อกเกอร์อื่นหายไปด้วย! กด "ย้อนเวลา"',
-    outro: [['lam', 'เฟสนี้เธอรู้แล้วว่าแต่ละคำสั่ง แต่ละส่วนคืออะไรจริงๆ'], ['virus', 'หนอย... คราวนี้ข้ากัดเสียงล่ามแน่ 👾']],
+    outro: [['lam', 'เฟสนี้เธอรู้แล้วว่าแต่ละคำสั่ง แต่ละส่วนคืออะไรจริงๆ'], ['virus', 'หนอย... คราวนี้ข้ากัดเสียงล่ามแน่']],
   },
 
   // ================= PHASE 3 =================
+  // 2.5: phase 3 = the command name must be real, the rest may still be Thai.
+  {
+    id: '2.5', tutorial: true, phase: 3, title: 'ห้องซ้อม: ชื่อจริง ไส้ภาษาไทย', place: 'ห้องซ้อม', cwd: START,
+    needs: practiceRoom, aliases: { 'ห้องซ้อม': 'practice' },
+    intro: [
+      ['lam', 'เสียงเราเริ่มแหบแล้ว... ต่อจากนี้คำแรกต้องเป็นชื่อคำสั่งจริง เช่น ls cd cat mkdir ส่วนที่ตามหลังยังพิมพ์ภาษาไทยได้ เดี๋ยวเราแปลไส้ในให้'],
+      ['lam', 'ลองดูนะ พิมพ์ ls แล้วต่อด้วยภาษาไทย'],
+    ],
+    mission: 'ซ้อมพิมพ์ชื่อคำสั่งจริง แล้วตามด้วยภาษาไทย',
+    steps: [
+      ['ls ตามด้วยภาษาไทย', g => thaiRuns(g, 'ls').length >= 1, { type: 'ls ห้อง practice' }],
+      ['cd ตามด้วยภาษาไทย', g => thaiRuns(g, 'cd').length >= 1 && g.hist.some(r => r.cwd === PRACTICE), { type: 'cd ห้อง practice',
+        say: 'เห็นไหม ls เป็นของเธอ ส่วน practice เราแปลให้ (ไฮไลต์สีเหลือง) ต่อไปลองกับ cd' }],
+      ['cat ตามด้วยภาษาไทย', g => thaiRuns(g, 'cat').length >= 1, { type: 'cat ไฟล์ readme',
+        say: 'ดีมาก ทีนี้อ่านไฟล์ readme ด้วย cat' }],
+      ['mkdir ตามด้วยภาษาไทย', g => thaiRuns(g, 'mkdir').length >= 1, { type: 'mkdir โฟลเดอร์ชื่อ test',
+        say: 'อันสุดท้าย สร้างโฟลเดอร์ด้วย mkdir' }],
+    ],
+    hint1: ['ls', 'cd', 'cat', 'mkdir'], solution: 'ls practice → cd practice → cat readme.txt → mkdir -p test', cards: [],
+    check: g => ['ls', 'cd', 'cat', 'mkdir'].every(n => thaiRuns(g, n).length >= 1),
+    outro: [['lam', 'เฟส 3 เป็นแบบนี้ คำแรกเธอพิมพ์เอง ไส้ในเราช่วย ถ้าพิมพ์ชื่อเต็มเองได้ยิ่งเก่ง']],
+  },
   {
     id: '3-1', phase: 3, title: 'รังลับหลังเวที', place: 'ห้องเก็บของหลังเวที', cwd: S + '/stage',
-    arrive: fs => { fs.tree(S + '/stage/.virus_nest', { 'egg.mua': '👾' }); bite(fs, 'ไวรัสกัดเสียง — แปลได้แค่ไส้ในของคำสั่ง'); },
+    arrive: fs => { fs.tree(S + '/stage/.virus_nest', { 'egg.mua': 'mua mua mua' }); bite(fs, 'ไวรัสกัดเสียง แปลได้แค่ไส้ในของคำสั่ง'); },
     intro: [['lam', '(เสียงแหบ) เราแปลได้แค่ "ไส้ใน" แล้วนะ ชื่อคำสั่งต้องพิมพ์เองเท่านั้น'], ['lam', 'ไวรัสซ่อนรังไว้ในห้องนี้ ลองดูไฟล์ที่ซ่อนอยู่สิ']],
     mission: 'ดูรายชื่อไฟล์ รวมไฟล์ที่ซ่อนอยู่ด้วย',
     steps: [['ดูไฟล์ในห้อง', g => ranOk(g, 'ls')], ['เห็นไฟล์ที่ซ่อนอยู่ด้วย', g => sawOut(g, '.virus_nest')]],
@@ -370,7 +468,7 @@ export const LEVELS = [
   {
     id: '3-5', phase: 3, title: 'ป้ายชื่อผิด', place: 'ห้องธุรการ', cwd: S,
     arrive: fs => rename(fs, S + '/science_report.txt', S + '/science_report.exe'),
-    intro: [['virus', 'ข้าเปลี่ยนนามสกุลรายงานวิทยาศาสตร์เป็น .exe ให้ดูน่ากลัวเล่น 👾']],
+    intro: [['virus', 'ข้าเปลี่ยนนามสกุลรายงานวิทยาศาสตร์เป็น .exe ให้ดูน่ากลัวเล่น']],
     mission: 'เปลี่ยนชื่อ science_report.exe กลับเป็น science_report.txt',
     steps: [['มี science_report.txt แล้ว', g => g.fs.isFile(S + '/science_report.txt')], ['science_report.exe ไม่เหลือแล้ว', g => g.fs.isFile(S + '/science_report.txt') && !g.fs.exists(S + '/science_report.exe')]],
     hint1: ['mv'], solution: 'mv science_report.exe science_report.txt', cards: [],
@@ -404,22 +502,42 @@ export const LEVELS = [
   },
   {
     id: '3-8', phase: 3, boss: true, lamSleeps: true, title: 'มินิบอส: ห้องเซิร์ฟเวอร์', place: 'หน้าห้องเซิร์ฟเวอร์', cwd: S, password: 'pass123',
-    arrive: fs => { fs.write(S + '/server_room/mua.bin', '👾👾👾'); fs.write(S + '/server_room/system.log', SYSLOG + '\n07:02 ERROR ไฟล์แปลกปลอมชื่อ mua.bin กำลังกิน CPU 99%\n07:03 ERROR mua.bin copy ตัวเองไปทั่ว'); },
+    arrive: fs => { fs.write(S + '/server_room/mua.bin', 'mua mua mua'); fs.write(S + '/server_room/system.log', SYSLOG + '\n07:02 ERROR ไฟล์แปลกปลอมชื่อ mua.bin กำลังกิน CPU 99%\n07:03 ERROR mua.bin copy ตัวเองไปทั่ว'); },
     intro: [['root', 'ห้องเซิร์ฟเวอร์เป็นของ root ดูได้ แต่แก้ต้องใช้ sudo (รหัส pass123)'], ['lam', 'เข้าไปอ่าน log หาชื่อไวรัส ลบมัน แล้วปิดเครื่อง!']],
     mission: 'เข้าห้องเซิร์ฟเวอร์ อ่าน system.log หาชื่อไวรัส ลบมัน แล้วปิดเครื่อง',
     hint1: ['cd', 'cat', 'sudo rm', 'sudo poweroff'], solution: 'cd server_room → cat system.log → sudo rm mua.bin → sudo poweroff', cards: [],
     check: g => !g.fs.exists(S + '/server_room/mua.bin') && g.fs.exists(S + '/server_room/router.cfg') && g.sh.flags.poweroff,
     steps: [['อ่าน system.log', g => sawOut(g, 'กำลังกิน CPU')], ['ลบไฟล์ไวรัส', g => !g.fs.exists(S + '/server_room/mua.bin')], ['ปิดเครื่อง', g => g.sh.flags.poweroff]],
     fail: g => !g.fs.exists(S + '/server_room/router.cfg') && 'ลบ router.cfg ไปด้วย เน็ตทั้งโรงเรียนล่ม! กด "ย้อนเวลา"',
-    outro: [['virus', 'อ๊าก! แต่ข้ากัดล่ามจนหลับไปแล้ว คราวนี้เจ้าต้องสู้คนเดียว 👾'], ['lam', 'ง่วง... จัง... ฝากสมุดไว้นะ... zzZ']],
+    outro: [['virus', 'อ๊าก! แต่ข้ากัดล่ามจนหลับไปแล้ว คราวนี้เจ้าต้องสู้คนเดียว'], ['lam', 'ง่วง... จัง... ฝากสมุดไว้นะ... zzZ']],
   },
 
   // ================= PHASE 4 =================
+  // 3.5: phase 4 = exact syntax, nobody translates; errors are read with the notebook. น้องล่าม is asleep: พี่รูท coaches.
   {
-    id: '4-1', softBook: true, phase: 4, title: 'สะกดผิดนิดเดียว', place: 'คืนก่อนสอบ — ห้องคอมปิดไฟ', cwd: S,
-    arrive: fs => bite(fs, 'คืนห้องเซิร์ฟเวอร์: ไวรัสกัดโมดูลล่าม — หลับไป (ดู last_log.dat)'),
+    id: '3.5', tutorial: true, coach: 'root', phase: 4, title: 'ห้องซ้อม: พิมพ์เป๊ะ อ่าน error เอง', place: 'ห้องซ้อม', cwd: PRACTICE,
+    needs: practiceRoom,
     intro: [
-      ['root', 'น้องล่ามหลับไปฟื้นพลังแล้ว เหลือแต่สมุดถอดรหัสทิ้งไว้ (ปุ่ม 📖 ใต้ error)'],
+      ['root', 'น้องล่ามหลับไปแล้ว ต่อจากนี้ไม่มีใครแปล ต้องพิมพ์เป๊ะทุกตัว พิมพ์ผิดเครื่องจะบ่นเป็น error'],
+      ['root', 'error ไม่ได้แปลว่าแพ้ มันบอกว่าผิดตรงไหน มาซ้อมพิมพ์ผิดกันก่อน ลองพิมพ์ชื่อไฟล์ให้ขาดไปหนึ่งตัว'],
+    ],
+    mission: 'ซ้อมพิมพ์ผิด อ่าน error ด้วยสมุดน้องล่าม แล้วแก้ให้ถูก',
+    steps: [
+      ['พิมพ์ผิดก่อน: ชื่อไฟล์ขาดหนึ่งตัว', g => g.hist.some(r => r.stderr.includes('No such file')), { type: 'cat readme.tx' }],
+      ['เปิดสมุดน้องล่ามอ่าน error', g => g.decoderOpened, { hint: 'กดปุ่ม "เปิดสมุดน้องล่าม" ใต้ error',
+        say: 'เครื่องบ่นแล้ว ลองกดปุ่ม "เปิดสมุดน้องล่าม" ใต้ error ดูว่าใครบ่น บ่นเรื่องอะไร เพราะอะไร' }],
+      ['แก้ชื่อไฟล์แล้วพิมพ์ใหม่', g => g.hist.some(r => r.code === 0 && r.stdout.includes('ห้องซ้อม')), { type: 'cat readme.txt',
+        say: 'cat (ใครบ่น) : readme.tx (เรื่องอะไร) : No such file or directory (เพราะไม่มีไฟล์นี้) แปลว่าชื่อผิด ลองแก้ชื่อ กดลูกศรขึ้นเรียกคำสั่งเดิมมาแก้ก็ได้' }],
+    ],
+    hint1: ['cat'], solution: 'cat readme.txt', cards: [],
+    check: g => g.decoderOpened && g.hist.some(r => r.code === 0 && r.stdout.includes('ห้องซ้อม')),
+    outro: [['root', 'เฟส 4 เป็นแบบนี้ พิมพ์ อ่าน error แก้ แล้วลองใหม่ คนใช้ Linux จริงทำแบบนี้ทุกวัน']],
+  },
+  {
+    id: '4-1', softBook: true, phase: 4, title: 'สะกดผิดนิดเดียว', place: 'คืนก่อนสอบ ห้องคอมปิดไฟ', cwd: S,
+    arrive: fs => bite(fs, 'คืนห้องเซิร์ฟเวอร์: ไวรัสกัดโมดูลล่าม หลับไป (ดู last_log.dat)'),
+    intro: [
+      ['root', 'น้องล่ามหลับไปฟื้นพลังแล้ว เหลือแต่สมุดถอดรหัสทิ้งไว้ (ปุ่ม "เปิดสมุดน้องล่าม" ใต้ error)'],
       ['root', 'จากนี้ไม่มีใครแปลให้ พิมพ์ผิดก็จะเห็นแบบที่คนใช้ Linux จริงเห็น ตัวเลขใน [ ] คือ exit code: 0 = สำเร็จ'],
       ['root', 'ลองก่อนเลย: ดูว่าในห้องมีอะไร'],
     ],
@@ -430,7 +548,7 @@ export const LEVELS = [
     outro: [['root', '127 แปลว่า "ไม่มีคำสั่งนี้ในโลก" และ Linux แยกตัวเล็กตัวใหญ่ LS กับ ls ไม่เหมือนกัน']],
   },
   {
-    id: '4-2', softBook: true, phase: 4, title: 'ไฟล์ชื่อมีช่องว่าง', place: 'ห้องพักครู', cwd: S + '/teachers_room',
+    id: '4-2', softBook: true, phase: 4, title: 'ไฟล์ชื่อมีช่องว่าง', place: 'ห้องพักครู', cwd: START + '/teachers_room',
     intro: [['kru', 'ครูตั้งชื่อไฟล์ว่า my notes.txt มีช่องว่างด้วยนะ อ่านให้ครูที']],
     mission: 'อ่านไฟล์ my notes.txt',
     steps: [['ดูชื่อไฟล์ในห้อง', g => ranOk(g, 'ls') || sawOut(g, 'พรุ่งนี้สอบ')], ['อ่าน my notes.txt', g => sawOut(g, 'พรุ่งนี้สอบ')]],
@@ -440,8 +558,8 @@ export const LEVELS = [
   },
   {
     id: '4-3', softBook: true, target: S + '/exam_room2', phase: 4, title: 'ประตูหลอก', place: 'ทางเดินห้องสอบ', cwd: S,
-    arrive: fs => fs.write(S + '/exam_room', 'ฮ่าๆ ประตูหลอก! นี่คือไฟล์ ไม่ใช่ห้อง — ไวรัสมั่วซั่ว'),
-    intro: [['virus', 'ห้องสอบอยู่ทางนี้~ เชิญเข้ามาเลย 👾']],
+    arrive: fs => fs.write(S + '/exam_room', 'ฮ่าๆ ประตูหลอก! นี่คือไฟล์ ไม่ใช่ห้อง\nไวรัสมั่วซั่ว'),
+    intro: [['virus', 'ห้องสอบอยู่ทางนี้~ เชิญเข้ามาเลย']],
     mission: 'เข้าไปในห้องสอบตัวจริง',
     steps: [['ดูว่าทางเดินมีอะไรบ้าง', g => ranOk(g, 'ls') || g.sh.cwd === S + '/exam_room2'], ['เข้าห้องสอบตัวจริง', g => g.sh.cwd === S + '/exam_room2']],
     hint1: ['cd', 'ls'], solution: 'cd exam_room2', cards: [],
@@ -469,7 +587,7 @@ export const LEVELS = [
   },
   {
     id: '4-6', phase: 4, title: 'หลุมดำ', place: 'ห้องชมรม', cwd: S,
-    intro: [['virus', 'เก็บ club เข้าไปไว้ใน club/old สิ เรียบร้อยดีออก 👾'], ['kru', 'ครูแค่อยากให้เก็บโฟลเดอร์ club เป็นชื่อ archive_club นะ']],
+    intro: [['virus', 'เก็บ club เข้าไปไว้ใน club/old สิ เรียบร้อยดีออก'], ['kru', 'ครูแค่อยากให้เก็บโฟลเดอร์ club เป็นชื่อ archive_club นะ']],
     mission: 'ย้ายโฟลเดอร์ club ไปเป็น archive_club',
     steps: [['มี archive_club แล้ว', g => g.fs.isDir(S + '/archive_club')], ['club เดิมไม่เหลือแล้ว', g => g.fs.isFile(S + '/archive_club/members.txt') && !g.fs.exists(S + '/club')]],
     hint1: ['mv'], solution: 'mv club archive_club', cards: [],
@@ -488,7 +606,7 @@ export const LEVELS = [
   },
   {
     id: '4-8', phase: 4, boss: true, title: 'มินิบอส: ตู้เซฟข้อสอบ', place: 'ห้องธุรการ', cwd: S, password: 'pass123',
-    arrive: fs => { fs.write(S + '/vault/x.trap', '💣'); fs.write(S + '/vault/drawer/y.trap', '💣'); },
+    arrive: fs => { fs.write(S + '/vault/x.trap', 'BOOM'); fs.write(S + '/vault/drawer/y.trap', 'BOOM'); },
     intro: [['root', 'ไวรัสวางกับดัก .trap ไว้ในตู้เซฟ vault อ่านข้อสอบให้ได้ ลบกับดักทุกอัน (ดูก่อนลบนะ) แล้วปิดเครื่อง รหัส pass123']],
     mission: 'อ่าน vault/exam.txt, ลบไฟล์ .trap ทั้งหมดใน vault (ของอื่นห้ามหาย) แล้วปิดเครื่อง',
     hint1: ['cat', 'sudo', 'find', 'rm', 'poweroff'], solution: 'sudo cat vault/exam.txt → find vault -name "*.trap" → rm vault/x.trap vault/drawer/y.trap → sudo poweroff', cards: [],
@@ -601,13 +719,13 @@ export const LEVELS = [
   {
     id: 'R1', phase: 'R', title: 'ตามหาน้องล่าม', place: 'เซิร์ฟเวอร์ป้าเซิร์ฟ', cwd: HOME,
     arrive: fs => quarantine(fs),   // the virus drags the sleeping น้องล่าม off to /quarantine
-    intro: [['root', 'ไวรัสลากน้องล่ามที่หลับอยู่ไปขังไว้ที่ไหนสักแห่งในเครื่อง โฟลเดอร์ของน้องชื่อขึ้นต้นด้วย nong'], ['virus', 'หาให้เจอสิ ข้าซ่อนไว้ในที่ที่มนุษย์ไม่กล้าเข้า 👾']],
+    intro: [['root', 'ไวรัสลากน้องล่ามที่หลับอยู่ไปขังไว้ที่ไหนสักแห่งในเครื่อง โฟลเดอร์ของน้องชื่อขึ้นต้นด้วย nong'], ['virus', 'หาให้เจอสิ ข้าซ่อนไว้ในที่ที่มนุษย์ไม่กล้าเข้า']],
     mission: 'หาว่าโฟลเดอร์ของน้องล่าม (ชื่อขึ้นต้นด้วย nong) ถูกขังอยู่ที่ไหนในเครื่อง',
     steps: [['ค้นทั้งเครื่อง หาชื่อที่ขึ้นต้นด้วย nong', g => sawOut(g, '/quarantine/nong_lam')]],
     hint1: ['find /', '-name "nong*"', '2>/dev/null'], solution: 'find / -name "nong*" 2>/dev/null', cards: ['find -name "x*"'],
     check: g => sawOut(g, '/quarantine/nong_lam'),
     errNudge: g => /Permission denied/.test(g.res.stderr) && !g.res.stdout.includes('nong') && 'ค้นทั้งเครื่องถูกแล้ว แต่ต้องบอกชื่อด้วย -name และถ้ารู้แค่ต้นชื่อ ใช้ "nong*" (ดอกจัน = อะไรก็ได้ต่อจากนี้)',
-    outro: [['root', 'เจอแล้ว! /quarantine ห้องกักกันของไวรัส'], ['virus', 'เจอก็ไม่ได้แปลว่าจะเข้าได้นะ 👾']],
+    outro: [['root', 'เจอแล้ว! /quarantine ห้องกักกันของไวรัส'], ['virus', 'เจอก็ไม่ได้แปลว่าจะเข้าได้นะ']],
   },
   {
     id: 'R2', phase: 'R', title: 'กับดักหน้าห้องขัง', place: '/quarantine', cwd: HOME,
@@ -683,6 +801,13 @@ export const LEVELS = [
   },
 ];
 
+// In a practice level a step only counts once every step before it is done, so the list ticks top to bottom and
+// the hint under the input always points at the next one.
+for (const lv of LEVELS.filter(l => l.tutorial)) {
+  const own = lv.steps.map(([, done]) => done);
+  lv.steps = lv.steps.map(([t, , o], i) => [t, g => own.slice(0, i + 1).every(d => d(g)), o]);
+}
+
 // =====================================================================================================
 // The machine. Everything a level needs is here from the start, like a real computer, except what the story adds
 // later through arrive(): the virus's files, the quarantine, and three months of work for ครูสมใจ.
@@ -691,22 +816,9 @@ const SYSLOG = '06:58 INFO boot ok\n06:59 INFO network up (router.cfg loaded)\n0
 
 export function initialWorld(fs) {
   fs.tree(S, {
-    'homework.txt': 'การบ้านคณิต ม.4/2: แบบฝึกหัดข้อ 1-20 ส่งวันศุกร์',
-    'class_photo.jpg': { content: '\xff\xd8\xff\xe0 JFIF รูปรุ่น ม.4/2', size: 2_400_000 },
-    'virus.exe': '👾 ฮ่าๆๆ ข้าคือไวรัสมั่วซั่ว!',   // arrived the night before the game starts
     'report.txt': 'รายงานชมรมหุ่นยนต์ ภาคเรียนที่ 1\nทำแขนกลหยิบลูกบอลได้ 7 จาก 10 ครั้ง',
     'science_report.txt': 'รายงานวิทยาศาสตร์ ม.4/2: การทดลองน้ำตาลกับยีสต์',
     'scores.csv': 'id,score\n1,18\n2,20\n3,15',
-    'photos/': { 'trip_kanchanaburi.jpg': { content: 'jpg', size: 1_800_000 } },
-    'teachers_room/': {
-      'letter.txt': 'ถึงนักเรียนที่มาเช้าที่สุด\nครูทำไฟล์เกรดหาย ช่วยด้วย!\nไวรัสมันซ่อนไว้ที่ไหนสักแห่งในเครื่อง\n— ครูสมใจ',
-      'exam.txt': { content: EXAM, priv: true },
-      'my notes.txt': 'โน้ตครูสมใจ: พรุ่งนี้สอบ 9 โมง ห้อง 402',
-    },
-    'old/': {
-      '2568/': { 'term2/': { 'attendance.txt': 'รายชื่อเข้าเรียน ม.4/2 เทอม 2/2568' } },
-      '2569/': { 'term1/': { 'grades.txt': 'เกรดวิทยาการคำนวณ ม.4/2\nเลขที่ 1  A\nเลขที่ 2  B+' } },
-    },
     'library/': { 'books.txt': 'รายชื่อหนังสือ: Linux เบื้องต้น, คู่มือไพทอน, นิยายวิทยาศาสตร์', 'shelf_a/': { 'novel.txt': 'นิยาย: ล่ามในเครื่อง' } },
     'lab/': {
       'notes/': { 'day1.txt': 'บันทึกวันที่ 1: ผลการทดลองถูกไวรัสแก้เป็น 999 ทุกช่อง!' },
@@ -726,6 +838,22 @@ export function initialWorld(fs) {
       'exam.txt': { content: EXAM, priv: true }, 'answer_key.txt': { content: 'เฉลย: ข้อ 1 (ก)', priv: true },
       'drawer/': { 'pens.txt': 'ปากกาแดง 3 ด้าม' },
     },
+    'start/': {
+      'homework.txt': 'การบ้านคณิต ม.4/2: แบบฝึกหัดข้อ 1-20 ส่งวันศุกร์',
+      'class_photo.jpg': { content: '\xff\xd8\xff\xe0 JFIF รูปรุ่น ม.4/2', size: 2_400_000 },
+      'virus.exe': 'ฮ่าๆๆ ข้าคือไวรัสมั่วซั่ว!',   // arrived the night before the game starts
+      'photos/': { 'trip_kanchanaburi.jpg': { content: 'jpg', size: 1_800_000 } },
+      'teachers_room/': {
+        'letter.txt': 'ถึงนักเรียนที่มาเช้าที่สุด\nครูทำไฟล์เกรดหาย ช่วยด้วย!\nไวรัสมันซ่อนไว้ที่ไหนสักแห่งในเครื่อง\nครูสมใจ',
+        'exam.txt': { content: EXAM, priv: true },
+        'my notes.txt': 'โน้ตครูสมใจ: พรุ่งนี้สอบ 9 โมง ห้อง 402',
+      },
+      'practice/': { 'readme.txt': 'ห้องซ้อม: ที่นี่ลองพิมพ์อะไรก็ได้ พังก็ไม่เป็นไร' },
+      'old/': {
+        '2568/': { 'term2/': { 'attendance.txt': 'รายชื่อเข้าเรียน ม.4/2 เทอม 2/2568' } },
+        '2569/': { 'term1/': { 'grades.txt': 'เกรดวิทยาการคำนวณ ม.4/2\nเลขที่ 1  A\nเลขที่ 2  B+' } },
+      },
+    },
     'projects/': {}, 'submit/': {},
   });
   fs.tree(HOME + '/Downloads', {
@@ -741,9 +869,9 @@ export function initialWorld(fs) {
 
 // Work files ครูสมใจ cares about: if one is deleted (not moved) she restores it and tells the player off.
 const KEEP = [
-  'homework.txt', 'class_photo.jpg', 'report.txt', 'science_report.txt', 'scores.csv', 'photos/trip_kanchanaburi.jpg',
-  'teachers_room/letter.txt', 'teachers_room/exam.txt', 'teachers_room/my notes.txt',
-  'old/2568/term2/attendance.txt', 'old/2569/term1/grades.txt', 'library/books.txt', 'library/shelf_a/novel.txt',
+  'start/homework.txt', 'start/class_photo.jpg', 'report.txt', 'science_report.txt', 'scores.csv', 'start/photos/trip_kanchanaburi.jpg',
+  'start/teachers_room/letter.txt', 'start/teachers_room/exam.txt', 'start/teachers_room/my notes.txt',
+  'start/old/2568/term2/attendance.txt', 'start/old/2569/term1/grades.txt', 'library/books.txt', 'library/shelf_a/novel.txt',
   'lab/notes/day1.txt', 'lab/beaker.txt', 'lab/result1.txt', 'club/members.txt', 'club/plan.txt', 'club/robots/arm.txt',
   'gym/locker_01/shoes.txt', 'storage/yearbook_video.mp4', 'storage/poster.png', 'storage/notes.txt',
   'server_room/router.cfg', 'exam_room2/seats.txt', 'vault/exam.txt', 'vault/answer_key.txt', 'vault/drawer/pens.txt',
@@ -762,7 +890,7 @@ function rename(fs, from, to) {
 
 function nest(fs) {
   const spec = {};
-  for (let i = 1; i <= 89; i++) spec[`mua_${String(i).padStart(3, '0')}.bin`] = '👾';
+  for (let i = 1; i <= 89; i++) spec[`mua_${String(i).padStart(3, '0')}.bin`] = 'mua';
   for (let i = 1; i <= 48; i++) spec[`log_${String(i).padStart(3, '0')}.tmp`] = 'log';
   fs.tree(S + '/.virus_nest', spec);
 }
@@ -788,21 +916,21 @@ function memories(all = false) {
   const night = j.filter(e => e.lv === '3-8').slice(-8);
   const m = {
     'memory_first_day.dat': first
-      ? `บันทึกความทรงจำ #1 — วันแรก\nเช้านั้นเครื่องเงียบมาก แล้วจู่ๆ ก็มีคนพิมพ์มาหาเรา เป็นคนแรกเลย!\nเธอพิมพ์ว่า: "${first.said}"\n` +
+      ? `บันทึกความทรงจำ #1: วันแรก\nเช้านั้นเครื่องเงียบมาก แล้วจู่ๆ ก็มีคนพิมพ์มาหาเรา เป็นคนแรกเลย!\nเธอพิมพ์ว่า: "${first.said}"\n` +
         (first.ran && first.ran !== first.said ? `เราแปลให้เป็น: ${first.ran}\n` : '') +
         'ในใจเราคิดว่า: ตื่นเต้นมาก มีคนคุยด้วยแล้ว เราจะช่วยคนนี้ให้เต็มที่เลย'
-      : 'บันทึกความทรงจำ #1 — วันแรก\nเช้านั้นมีคนเปิด terminal มาทักเราเป็นคนแรก\nในใจเราคิดว่า: ตื่นเต้นมาก มีคนคุยด้วยแล้ว',
+      : 'บันทึกความทรงจำ #1: วันแรก\nเช้านั้นมีคนเปิด terminal มาทักเราเป็นคนแรก\nในใจเราคิดว่า: ตื่นเต้นมาก มีคนคุยด้วยแล้ว',
     'memory_thai_words.dat': 'คำที่เธอพิมพ์มา แล้วเราแปลให้\n' +
       (thai.length ? thai.map(e => `"${e.said}" = ${e.ran}`).join('\n') : '"ดูไฟล์" = ls\n"เข้าไป" = cd\n"ปิดคอมดิ" = sudo poweroff') +
       '\nในใจเราคิดว่า: ภาษาไทยมั่วๆ ของเธอ เราจำได้ทุกคำเลยนะ',
     'memory_friends.dat': 'เพื่อนของเรา\nครูสมใจ: ใจดี แต่ชอบลืมว่าไฟล์เกรดอยู่ไหน\nพี่รูท: พูดน้อย แต่มาช่วยทุกครั้ง\nลุงเอก: ชอบบอกคำใบ้\n' +
       `เธอ: คนที่เปิด terminal มาสู้ไปด้วยกัน พิมพ์คำสั่งไปแล้ว ${typed} ครั้ง พิมพ์ผิด ${oops} ครั้ง แต่ไม่เคยยอมแพ้`,
     'favorite_block_game.dat': 'เกมที่ชอบที่สุด: เกมต่อบล็อก\nตอนบล็อกตกลงล็อกพอดี มันรู้สึกเหมือนพิมพ์คำสั่งถูกเป๊ะทั้งบรรทัด',
-    'last_log.dat': 'บันทึกระบบ — คืนที่ไวรัสบุกห้องเซิร์ฟเวอร์ (ด่าน 3-8)\n' +
+    'last_log.dat': 'บันทึกระบบ: คืนที่ไวรัสบุกห้องเซิร์ฟเวอร์ (ด่าน 3-8)\n' +
       (night.length
         ? night.map(e => `เธอพิมพ์: ${e.said}${e.ran && e.ran !== e.said ? `  (แปลเป็น ${e.ran})` : ''}  ${e.code ? '✗' : '✓'}\n  เราคิด: ${thought(e)}`).join('\n')
         : 'เธอพาเราเข้าห้องเซิร์ฟเวอร์ อ่าน log ลบไวรัส แล้วปิดเครื่อง') +
-      '\n[!] ไวรัสกัดโมดูลล่าม — ล่ามกำลังหลับ\nความคิดสุดท้ายก่อนหลับ: ไม่ต้องห่วงนะ เธอเก่งพอจะสู้ต่อคนเดียวแล้ว ฝากสมุดไว้ด้วย แล้วมาปลุกเรานะ',
+      '\n[!] ไวรัสกัดโมดูลล่าม ล่ามกำลังหลับ\nความคิดสุดท้ายก่อนหลับ: ไม่ต้องห่วงนะ เธอเก่งพอจะสู้ต่อคนเดียวแล้ว ฝากสมุดไว้ด้วย แล้วมาปลุกเรานะ',
   };
   if (all) return m;
   // Before the rescue arc only what has really happened is in her brain: memories grow as the player plays.
@@ -874,18 +1002,18 @@ function bite(fs, line) {
 function quarantine(fs) {
   if (fs.root.lamGone) return;   // deleted for good: nobody to lock away (the game ends before the rescue arc)
   if (!lamBase(fs)) lamHome(fs);   // someone removed her with sudo before the rescue arc: she is put back to be taken
-  const q = { '__ro': true, 'README.txt': { content: 'ห้องกักกัน — ไวรัสมั่วซั่ว', ro: true }, 'gate/': { '__ro': true } };
+  const q = { '__ro': true, 'README.txt': { content: 'ห้องกักกัน: ไวรัสมั่วซั่ว', ro: true }, 'gate/': { '__ro': true } };
   for (const p of TRAPS) {
     const rel = p.slice(Q.length + 1);
-    if (rel.startsWith('gate/')) q['gate/'][rel.slice(5)] = { content: '💣', ro: true };
-    else q[rel] = { content: '💣', ro: true };
+    if (rel.startsWith('gate/')) q['gate/'][rel.slice(5)] = { content: 'BOOM', ro: true };
+    else q[rel] = { content: 'BOOM', ro: true };
   }
   fs.tree(Q, q);
   const from = lamBase(fs);
   if (from !== `${Q}/${LAM}`) rename(fs, from, `${Q}/${LAM}`);   // the same folder the player could see in /opt
   const base = `${Q}/${LAM}`;
   for (const [n, text] of Object.entries(memories(true))) { fs.write(brain(base) + '/' + n, text, { ro: true }); tag(fs, brain(base) + '/' + n, n); }
-  for (const n of BLOCK_NAMES) fs.write(brain(base) + '/' + n, '👾 block', { ro: true });
+  for (const n of BLOCK_NAMES) fs.write(brain(base) + '/' + n, 'mua block', { ro: true });
   bite(fs, 'ถูกลากไปขังใน /quarantine และโดนอุดสมองด้วยไฟล์ .block 5 ไฟล์');
 }
 
@@ -902,7 +1030,7 @@ const WAKE = {
       ctx.out(`[FAIL] brain/: มีไฟล์ .block อุดอยู่ ${blocks.length} ไฟล์ น้องล่ามยังตื่นไม่ได้\n`);
       return 1;
     }
-    ctx.out('[ OK ] brain/: โล่งแล้ว\n[ OK ] น้องล่ามตื่นแล้ว! 🐧\n');
+    ctx.out('[ OK ] brain/: โล่งแล้ว\n[ OK ] น้องล่ามตื่นแล้ว!\n');
     this.flags.woke = true;
     return 0;
   },
@@ -918,7 +1046,7 @@ function afterThreeMonths(fs) {
     },
     'grades_2569_term2.csv': 'id,score\n1,19\n2,20\n3,17',
     'projects_backup/': { 'm4_1.zip': { content: 'zip', size: 48_000_000 }, 'm4_2.zip': { content: 'zip', size: 52_000_000 } },
-    'thank_you.txt': 'ขอบใจมากนะที่ช่วยครูมาตลอดสามเดือน\nไปปลุกน้องล่ามได้แล้วจ้า — ครูสมใจ',
+    'thank_you.txt': 'ขอบใจมากนะที่ช่วยครูมาตลอดสามเดือน\nไปปลุกน้องล่ามได้แล้วจ้า\nครูสมใจ',
   });
   markKeep(fs, ['lesson_plans/week01_ls_cd.txt', 'lesson_plans/week02_files.txt', 'lesson_plans/week03_find.txt',
     'grades_2569_term2.csv', 'thank_you.txt'].map(p => S + '/kru_work/' + p));

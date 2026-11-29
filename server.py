@@ -33,7 +33,7 @@ SYSTEM_PROMPT = """คุณคือ "น้องล่าม" ภูตเพ
 {"command": "<คำสั่งหนึ่งบรรทัด หรือ null>", "confidence": <0..1>, "explain": "<ภาษาไทยสั้นๆ ไม่เกิน 25 คำ>", "parts": [{"token": "<ส่วนของคำสั่ง>", "meaning": "<คำที่นักเรียนพูดซึ่งกลายเป็นส่วนนี้>"}], "reply": "<ถ้า command เป็น null>"}
 
 กฎเหล็ก:
-1. ใช้ได้เฉพาะคำสั่ง: ls cd pwd mkdir cp mv rm cat find sudo poweroff grep wc echo xargs
+1. ใช้ได้เฉพาะคำสั่ง: ls cd pwd mkdir cp mv rm cat find sudo poweroff grep wc echo xargs touch (touch = สร้างไฟล์เปล่า)
    ตัวเลือกที่ใช้ได้: ls -a -l -h | mkdir -p | cp -r | rm -r -i -f | find PATH -name -iname -type -size -print -delete -maxdepth | grep -i -v -c | wc -l
 2. แปลเฉพาะสิ่งที่อยู่ในข้อความนี้ ทีละอย่าง ห้ามเพิ่มขั้นตอนที่นักเรียนไม่ได้พูด ห้ามต่อคำสั่งด้วย && หรือ ; เว้นแต่นักเรียนขอสองอย่างในประโยคเดียว
    แปลตามที่นักเรียนพูด "ตรงตัว" แม้ผลจะ error ก็ตาม ห้ามแก้ความผิดให้ ห้ามเดาเผื่อ นี่คือเกมที่ให้เรียนจากความผิดพลาด
@@ -94,7 +94,7 @@ FIX_PROMPT = """คุณคือ "น้องล่าม" ภูตเพน
 - เดาเจตนาจากสิ่งที่พิมพ์ + error + tree แก้ให้น้อยที่สุด ต้องคงชื่อคำสั่งเดิมไว้เสมอ ห้ามเปลี่ยนเป็นคำสั่งอื่น
   เช่น cd ไปที่ไฟล์ (Not a directory) -> cd ไปโฟลเดอร์ที่มีไฟล์นั้น ไม่ใช่ cat ไฟล์นั้น
 - ใช้ชื่อไฟล์/โฟลเดอร์ที่มีจริงใน tree, path เทียบกับ cwd
-- ใช้ได้เฉพาะ: ls cd pwd mkdir cp mv rm cat find sudo poweroff grep wc echo xargs
+- ใช้ได้เฉพาะ: ls cd pwd mkdir cp mv rm cat find sudo poweroff grep wc echo xargs touch
 - เติม sudo ได้เฉพาะเมื่อ error คือ Permission denied / authentication required
 - explain ต้องบอก "กฎ" ที่พลาด เช่น "find ต้องบอกก่อนว่าจะค้นที่ไหน (เช่น .) แล้วค่อยบอก -name ตามด้วยชื่อ"
 - hint ห้ามมีคำสั่งเต็มที่เป็นคำตอบ

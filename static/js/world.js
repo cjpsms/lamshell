@@ -12,11 +12,14 @@ import { key } from './account.js';
 
 const STORE = key('lamshell.world.v1');
 
+// v2 (2026-11-29): phase 1 moved into ~/school/start. A save from before that is dropped and the machine is rebuilt
+// from the story up to the player's level (same path as a new game), so old players don't land in an empty folder.
+const LAYOUT = 2;
 function load() {
-  try { return JSON.parse(localStorage.getItem(STORE) || 'null'); } catch { return null; }
+  try { const d = JSON.parse(localStorage.getItem(STORE) || 'null'); return d && d.v === LAYOUT ? d : null; } catch { return null; }
 }
 function store(data) {
-  try { localStorage.setItem(STORE, JSON.stringify(data)); } catch {}
+  try { localStorage.setItem(STORE, JSON.stringify({ ...data, v: LAYOUT })); } catch {}
 }
 
 // Solutions are written for people ("cd lab → cat notes/day1.txt", "rm x  แล้ว  sudo poweroff (รหัส pass123)");

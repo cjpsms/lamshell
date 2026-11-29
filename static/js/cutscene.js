@@ -75,7 +75,7 @@ function build() {
     <div class="cs-fx"></div>
     <div class="cs-caption"></div>
     <div class="cs-sub" hidden><b></b><span></span></div>
-    <button class="cs-skip">ข้าม ⏭</button>
+    <button class="cs-skip">ข้าม</button>
     <div class="cs-hint">คลิก / Enter = ไปต่อ · Esc = ข้าม</div>`;
   document.body.appendChild(el);
   canvas = el.querySelector('canvas');
@@ -296,7 +296,7 @@ const SCRIPTS = {
     await S.wait(900);
     S.pose('lam', 'shock');
     await S.say('virus', 'ฮ่าๆๆ ข้าคือไวรัสมั่วซั่ว!', { pose: 'laugh' });
-    await S.say('virus', 'ข้าจะกัดกินภาษาของล่ามไปทีละคำ ทีละเครื่อง จนไม่มีใครสั่งคอมได้อีก 👾', { pose: 'glitch' });
+    await S.say('virus', 'ข้าจะกัดกินภาษาของล่ามไปทีละคำ ทีละเครื่อง จนไม่มีใครสั่งคอมได้อีก', { pose: 'glitch' });
     await S.say('lam', 'ไม่นะ! ถ้าเราแปลไม่ได้ ทุกคนก็คุยกับคอมไม่รู้เรื่อง...', { pose: 'shock' });
     S.fx('glitch', 700);
     S.exit('virus', 'right');
@@ -332,7 +332,7 @@ const SCRIPTS = {
     await S.say('root', 'ช่วยครูไปก่อนนะ พี่จะหาทางปลุกน้องล่ามเอง', { pose: 'nod' });
     await S.enter('virus', { x: 1.3, from: 'right', pose: 'glitch', ry: -0.4 });
     S.fx('glitch', 700);
-    await S.say('virus', 'หลับยาวไปเลยล่ามน้อย ฮ่าๆๆ 👾', { pose: 'laugh' });
+    await S.say('virus', 'หลับยาวไปเลยล่ามน้อย ฮ่าๆๆ', { pose: 'laugh' });
     S.exit('virus', 'right');
   },
 
@@ -375,7 +375,7 @@ const SCRIPTS = {
     S.fx('glitch', 900);
     S.vanish('virus');
     S.pose('lam', 'cheer');
-    await S.caption('จบ — ขอบคุณที่ช่วยน้องล่าม 🐧', 3500);
+    await S.caption('จบแล้ว ขอบคุณที่ช่วยน้องล่าม', 3500);
   },
 };
 

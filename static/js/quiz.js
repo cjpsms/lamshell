@@ -184,7 +184,7 @@ export async function runQuiz(cp, t) {
   const score = answers.filter(a => a.ok).length;
   const passed = score >= PASS;
   t.print('&nbsp;');
-  t.print(`คะแนน ${score}/${PICK}  ${passed ? '— ผ่านเช็กพอยต์ ประตูโซนถัดไปเปิดแล้ว' : `— ยังไม่ผ่าน (ต้อง ${PASS} ข้อขึ้นไป)`}`, passed ? 'qz-ok' : 'qz-no');
+  t.print(`คะแนน ${score}/${PICK}  ${passed ? 'ผ่านเช็กพอยต์ ประตูโซนถัดไปเปิดแล้ว' : `ยังไม่ผ่าน (ต้อง ${PASS} ข้อขึ้นไป)`}`, passed ? 'qz-ok' : 'qz-no');
   for (const [who, text] of passed ? C.pass : REACT.fail.map(x => ['serv', x])) t.say(who, text);
   const r = { cp, score, total: PICK, passed, answers };
   if (passed) {

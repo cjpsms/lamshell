@@ -13,7 +13,7 @@ export const PAGES = [
     sections: [
       ['รูปแบบ', [
         { p: 'ข้อความ error แบ่งด้วยเครื่องหมาย `:` (โคลอน) เป็น 3 ส่วน อ่านจากซ้ายไปขวา:' },
-        { rows: [['ส่วนแรก', 'ใครบ่น — ชื่อโปรแกรมที่ทำไม่ได้ (เช่น `cat` `mkdir` หรือ `bash`)'], ['ส่วนกลาง', 'บ่นเรื่องอะไร — มักเป็นชื่อไฟล์หรือโฟลเดอร์ที่มีปัญหา'], ['ส่วนท้าย', 'เพราะอะไร — เหตุผล ส่วนนี้สำคัญที่สุด']] },
+        { rows: [['ส่วนแรก', 'ใครบ่น: ชื่อโปรแกรมที่ทำไม่ได้ (เช่น `cat` `mkdir` หรือ `bash`)'], ['ส่วนกลาง', 'บ่นเรื่องอะไร: มักเป็นชื่อไฟล์หรือโฟลเดอร์ที่มีปัญหา'], ['ส่วนท้าย', 'เพราะอะไร: เหตุผล ส่วนนี้สำคัญที่สุด']] },
         { code: 'cat diary.txt', out: "cat: diary.txt: No such file or directory", note: 'cat บ่น / เรื่อง diary.txt / เพราะไม่มีไฟล์หรือโฟลเดอร์ชื่อนี้' },
         { p: 'ถ้าคำสั่งพิมพ์ผิดจนหาไม่เจอ คนบ่นจะเป็น `bash` (ตัวรับคำสั่ง) แทน เช่น `bash: sl: command not found`' },
         { p: 'บางครั้งจะมีบรรทัดที่สอง `Try \'mkdir --help\' for more information.` แปลว่า "ลองเปิดคู่มือดูนะ" ดู [[options|ตัวเลือกและ --help]]' },
@@ -521,7 +521,7 @@ const ERR = /^(bash|ls|cd|cat|mkdir|cp|mv|rm|find|grep|wc|xargs|sudo): |^(Sorry|
 
 function block(b) {
   if (b.p) return `<p>${inline(b.p)}</p>`;
-  if (b.warn) return `<div class="pk-warn">⚠️ ${inline(b.warn)}</div>`;
+  if (b.warn) return `<div class="pk-warn">${inline(b.warn)}</div>`;
   if (b.rows) return `<table class="pk-table">${b.head ? `<tr>${b.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr>` : ''}` +
     b.rows.map(r => `<tr><td>${r[0].startsWith('-') || /^[\w.*?~/|>]/.test(r[0]) && r[0].length < 24 ? `<code>${esc(r[0])}</code>` : esc(r[0])}</td><td>${inline(r[1])}</td></tr>`).join('') + '</table>';
   return `<div class="pk-ex">${b.code != null ? `<div class="pk-cmd"><span>$</span> ${esc(b.code)}</div>` : ''}` +
@@ -533,7 +533,7 @@ export function mountPiki(root, { unlocked, lockedText, onView }) {
   let cur = null;
   root.innerHTML = `<div class="pk">
     <div class="pk-top"><div class="pk-logo"><b>Piki</b><small>สารานุกรมเสรีของเครื่องป้าเซิร์ฟ</small></div>
-      <input class="pk-search" placeholder="ค้นหาใน Piki" spellcheck="false"></div>
+      <input class="pk-search" type="search" aria-label="ค้นหาใน Piki" placeholder="ค้นหาใน Piki" spellcheck="false"></div>
     <div class="pk-body"><nav class="pk-nav"></nav><article class="pk-page"></article></div></div>`;
   const nav = root.querySelector('.pk-nav'), page = root.querySelector('.pk-page'), search = root.querySelector('.pk-search');
 
@@ -542,7 +542,7 @@ export function mountPiki(root, { unlocked, lockedText, onView }) {
     nav.innerHTML = '<div class="pk-navh">หน้าทั้งหมด</div>' + PAGES.filter(p => !q || (p.title + ' ' + p.short + ' ' + p.id).toLowerCase().includes(q))
       .map(p => unlocked(p)
         ? `<a href="#" data-page="${p.id}" class="${cur === p.id ? 'on' : ''}">${esc(p.title)}</a>`
-        : `<span class="pk-locked" title="${esc(lockedText(p))}">🔒 ${esc(p.title)}</span>`).join('');
+        : `<span class="pk-locked" title="${esc(lockedText(p))}">${esc(p.title)}</span>`).join('');
   }
 
   function show(id) {
@@ -550,7 +550,7 @@ export function mountPiki(root, { unlocked, lockedText, onView }) {
     if (!p) return;
     cur = id;
     if (!unlocked(p)) {
-      page.innerHTML = `<h1>${esc(p.title)}</h1><p class="pk-lockmsg">🔒 หน้านี้ยังไม่ปลดล็อก ${esc(lockedText(p))}</p>`;
+      page.innerHTML = `<h1>${esc(p.title)}</h1><p class="pk-lockmsg">หน้านี้ยังไม่ปลดล็อก ${esc(lockedText(p))}</p>`;
     } else {
       page.innerHTML = `<h1>${esc(p.title)}</h1><div class="pk-from">จาก Piki สารานุกรมเสรีของเครื่องป้าเซิร์ฟ</div>
         <table class="pk-info"><tr><th colspan="2">${esc(p.title)}</th></tr>
@@ -582,7 +582,8 @@ export function mountPiki(root, { unlocked, lockedText, onView }) {
     if (hit) show(hit.id);
   });
   return {
-    show: id => show(byId[id] ? id : cur || 'read-error'),
+    // No page asked for: the last one read, else the first page the player has unlocked (not a locked notice).
+    show: id => show(byId[id] ? id : cur || (PAGES.find(p => p.id === 'read-error' && unlocked(p)) || PAGES.find(unlocked) || PAGES[0]).id),
     refresh: list,
   };
 }

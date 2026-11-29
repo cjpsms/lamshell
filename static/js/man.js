@@ -25,7 +25,7 @@ Create the DIRECTORY(ies), if they do not already exist.
   or:  cp [OPTION]... SOURCE... DIRECTORY
 Copy SOURCE to DEST, or multiple SOURCE(s) to DIRECTORY.
 
-  cp ต้นทาง ปลายทาง   ก๊อปไฟล์ (copy) — ต้องบอกทั้งสองอย่าง
+  cp ต้นทาง ปลายทาง   ก๊อปไฟล์ (copy) ต้องบอกทั้งสองอย่าง
   -r, -R, --recursive  ก๊อปทั้งโฟลเดอร์
   -i                   ถามก่อนเขียนทับ`,
   mv: `Usage: mv [OPTION]... SOURCE DEST
@@ -37,7 +37,7 @@ Rename SOURCE to DEST, or move SOURCE(s) to DIRECTORY.
   rm: `Usage: rm [OPTION]... [FILE]...
 Remove (unlink) the FILE(s).
 
-  rm ไฟล์              ลบไฟล์ (remove) — ไม่มีถังขยะ ลบแล้วหายเลย
+  rm ไฟล์              ลบไฟล์ (remove) ไม่มีถังขยะ ลบแล้วหายเลย
   -r, -R, --recursive  ลบทั้งโฟลเดอร์และของข้างใน
   -i                   ถามก่อนลบทุกไฟล์
   -f, --force          ไม่ถาม ไม่บ่น (อันตราย)`,
@@ -54,12 +54,12 @@ Concatenate FILE(s) to standard output.
   -size +50M      ใหญ่เกิน 50MB  (-size -1k = เล็กกว่า 1KB)
   -maxdepth N     ลงลึกไม่เกิน N ชั้น
   -print          แสดงชื่อที่เจอ (ค่าเริ่มต้น)
-  -delete         ลบทุกอย่างที่ตรงเงื่อนไข — ใช้ -print ดูก่อนเสมอ!`,
+  -delete         ลบทุกอย่างที่ตรงเงื่อนไข ใช้ -print ดูก่อนเสมอ!`,
   sudo: `usage: sudo command
-    ทำคำสั่งด้วยสิทธิ์ผู้ดูแล (root) — ต้องใส่รหัสผ่าน
+    ทำคำสั่งด้วยสิทธิ์ผู้ดูแล (root) ต้องใส่รหัสผ่าน
     พลังมากต้องรับผิดชอบมาก: ใช้เฉพาะตอนจำเป็น`,
   poweroff: `Usage: poweroff [OPTIONS...]
-    ปิดเครื่อง — ต้องใช้สิทธิ์ผู้ดูแล (sudo poweroff)`,
+    ปิดเครื่อง ต้องใช้สิทธิ์ผู้ดูแล (sudo poweroff)`,
   grep: `Usage: grep [OPTION]... PATTERNS [FILE]...
 Search for PATTERNS in each FILE.
 

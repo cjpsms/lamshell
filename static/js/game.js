@@ -2,6 +2,7 @@ import { sizeOf } from './vfs.js';
 import { Shell } from './shell.js';
 import { decode } from './decoder.js';
 import { interpret, aiStatus, hasThai, fromKedmanee } from './translate.js';
+import { offlineInterpret } from './offline.js';
 import { LEVELS, PHASES, STRICT, PHASE_ORDER, GUI, EG, phaseLabel, lamParts, markLamGone, tagLam } from './levels.js';
 import { BLANK, maskCommand, skeleton, commandNames, tokens, unquote } from './mask.js';
 import { isMuted, setMuted } from './voice.js';
@@ -17,8 +18,8 @@ import { icon } from './icons.js';
 document.querySelectorAll('[data-ic]').forEach(el => { el.outerHTML = icon(el.dataset.ic); });
 
 const WHO = {
-  lam: ['น้องล่าม', '🐧'], kru: ['ครูสมใจ', '👩‍🏫'], root: ['พี่รูท', '🧑‍💻'],
-  lung: ['ลุงภารโรงเอก', '🧹'], virus: ['ไวรัสมั่วซั่ว', '👾'], serv: ['ป้าเซิร์ฟ', '🖥️'],
+  lam: ['น้องล่าม'], kru: ['ครูสมใจ'], root: ['พี่รูท'],
+  lung: ['ลุงภารโรงเอก'], virus: ['ไวรัสมั่วซั่ว'], serv: ['ป้าเซิร์ฟ'],
 };
 const KNOWN = new Set(Object.keys(Shell.prototype.cmds));
 const $ = s => document.querySelector(s);
@@ -48,7 +49,7 @@ progress.unlockedId = LEVELS[Math.min(progress.unlocked, LEVELS.length - 1)].id;
 // those for the player. A save from before this existed gets them from the levels it has finished.
 if (!progress.used) {
   progress.used = {};
-  for (const l of LEVELS.slice(0, progress.unlocked))
+  for (const l of LEVELS.slice(0, progress.unlocked).filter(l => !l.tutorial))
     for (const t of tokens(l.solution)) if (KNOWN.has(t) && !progress.used[t]) progress.used[t] = l.id;
 }
 const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(progress)); } catch {} };
@@ -143,8 +144,8 @@ function moodFor(who, text) {
 const gone = () => !!progress.lamGone;
 
 function say(who, text, extraHtml = '', now = false) {
-  const [name, icon] = WHO[who];
-  const el = note(`<div class="who">${icon} ${name}</div>${esc(text)}${extraHtml}`, 'say who-' + who);
+  const [name] = WHO[who];
+  const el = note(`<div class="who">${name}</div>${esc(text)}${extraHtml}`, 'say who-' + who);
   const line = [who, name, text, moodFor(who, text), { now }];
   if (stage) stage.speak(...line); else earlyLines.push(line);
   return el;
@@ -200,9 +201,23 @@ function setPrompt() {
     if (L) $('#tabtitle').textContent = `${HOST}: ${L.sh.pretty()}`;
     input.type = 'text';
   }
-  input.placeholder = pending ? '' : L && L.lv.phase === 1 ? 'พิมพ์ภาษาไทยได้เลย…' : L && L.lv.phase === 2 ? 'ถามเป็นภาษาไทย หรือพิมพ์คำสั่งเอง…' : '';
+  // A .5 level's step says what to type: grey text inside the input that stays while the player types over it
+  // (cj: "พิมพ์ตามเลย"). A step that isn't typing (press a button) shows its hint as the placeholder instead.
+  const step = !pending && L && !L.passed ? nextStep()?.[2] : null;
+  suggest = step?.type || '';
+  showGhost();
+  input.placeholder = pending || suggest ? '' : step?.hint ? step.hint : L && L.lv.phase === 1 ? 'พิมพ์ภาษาไทยได้เลย…' : L && L.lv.phase === 2 ? 'ถามเป็นภาษาไทย หรือพิมพ์คำสั่งเอง…' : '';
 }
 
+let suggest = '';
+// Typed part hidden (the real input text sits on top), the rest of the example in grey. Gone once the typing
+// stops matching the example, so a player who says it their own way isn't shown a wrong tail.
+function showGhost() {
+  const v = input.value, g = $('#ghost');
+  g.innerHTML = suggest && suggest.startsWith(v) ? `<span class="typed">${esc(v)}</span>${esc(suggest.slice(v.length))}` : '';
+}
+input.addEventListener('input', showGhost);
+input.addEventListener('keyup', showGhost);   // Enter and history keys change the value without an input event
 input.addEventListener('keydown', e => {
   if (e.key === 'Enter') {
     const v = input.value;
@@ -319,12 +334,14 @@ async function loadLevel(idx, { replay = false, reset = false } = {}) {
   if (L.lv !== lv) return;   // the player picked another level during the scene
   stage?.setAsleep(lamAsleep());
   const first = LEVELS.findIndex(x => x.phase === lv.phase) === idx;
-  sys('📍 ' + lv.place);
+  sys(lv.place);
   if (!live) sys('(เล่นซ้ำ: เครื่องนี้จำลองตามเนื้อเรื่องตอนด่านนี้ ทำอะไรก็ไม่กระทบเครื่องจริงของเธอ)');
-  if (first && !replay) sys(`— ${phaseLabel(lv.phase)}: ${PHASES[lv.phase].name} — ${PHASES[lv.phase].lam}`, 'phase');
-  if (replay) sys('⏪ ย้อนเวลาแล้ว โลกกลับเป็นเหมือนตอนเริ่มด่าน', 'phase');
+  if (first && !replay) sys(`${phaseLabel(lv.phase)}: ${PHASES[lv.phase].name}  ${PHASES[lv.phase].lam}`, 'phase');
+  if (replay) sys('ย้อนเวลาแล้ว โลกกลับเป็นเหมือนตอนเริ่มด่าน', 'phase');
   else for (const [who, t] of lv.intro) { say(who, t); await sleep(250); }
-  if (first && !replay && L.lv === lv) pikiTip(lv);
+  // Piki tip on the phase's first real level, not its practice level (cj: the first screen had too much on it).
+  const firstReal = LEVELS.findIndex(x => x.phase === lv.phase && !x.tutorial) === idx;
+  if (firstReal && !replay && L.lv === lv) pikiTip(lv);
   if (L.lv === lv) armIdle();
   input.focus();
 }
@@ -343,7 +360,11 @@ function pikiTip(lv) {
 
 // The quiz that stands before level idx (the first level of phases 2, 3, 4 and the bridge), or null.
 function checkpointBefore(idx) {
-  const prev = LEVELS[idx - 1], lv = LEVELS[idx];
+  const lv = LEVELS[idx];
+  if (!lv || lv.tutorial) return null;   // the .5 practice level is played before the quiz (cj)
+  let j = idx - 1;
+  while (j >= 0 && LEVELS[j].tutorial) j--;
+  const prev = LEVELS[j];
   return prev && lv && CHECKPOINTS[prev.phase] && prev.phase !== lv.phase ? prev.phase : null;
 }
 
@@ -424,8 +445,8 @@ function closePiki() {
 }
 $('#pikiplus').onclick = () => openPiki();
 $('#pikibtn').onclick = () => openPiki();
-$('#pikitab').onclick = e => { if (!e.target.closest('#pikiclose')) openPiki(); };
-$('#pikiclose').onclick = e => { e.stopPropagation(); closePiki(); };
+$('#pikitabbtn').onclick = () => openPiki();
+$('#pikiclose').onclick = closePiki;
 $('#termtab').onclick = showTerminal;
 
 // ---------- input handling per phase ----------
@@ -435,6 +456,8 @@ async function handle(text) {
   const pk = /^piki(?:\s+(.+))?$/i.exec(text);
   if (pk) { openPiki(findPage(pk[1])); if (pk[1] && !findPage(pk[1])) sys(`Piki ไม่มีหน้า "${pk[1]}" ลองค้นในช่องค้นหาของ Piki`); return; }
   if (L.passed && L.challenge && !hasThai(text)) return challenge(text);
+  L.typing = text;
+  if (L.lv.tutorial && !L.passed) return practice(text);   // run() stores it on the result: the .5 levels check what was said
   const phase = L.lv.phase;
   const first = text.split(/\s+/)[0];
   const realFirst = !hasThai(first) && KNOWN.has(first);
@@ -522,7 +545,7 @@ function kedmaneeHint(text) {
 }
 
 async function think(text) {
-  const el = note('<span class="dots">🐧 น้องล่ามกำลังคิด</span>', 'thinking');
+  const el = note('<span class="dots">น้องล่ามกำลังคิด</span>', 'thinking');
   thinking = true;
   const r = await interpret(aiReq(text)).finally(() => { thinking = false; });
   el.remove();
@@ -554,11 +577,12 @@ function lessonCard(r, tag = 'น้องล่ามสอน') {
        (r.explain ? `<div class="explain">${esc(r.explain)}</div>` : ''), 'trans');
 }
 
-async function teach(text) {
-  const r = await think(fixKedmaneeWords(text));
+async function teach(text, given) {
+  const r = given || await think(fixKedmaneeWords(text));
   if (r.cancelled) return;
   if (!r.command) { if (!r.offline) track('untranslated', { lv: L.lv.id, phase: L.lv.phase, said: text }); say('lam', r.reply || 'เรายังไม่เข้าใจ ลองบอกอีกแบบนะ'); return; }
   L.aiUsed++;
+  L.asked = (L.asked || 0) + 1;
   // First ask: the command with the names left blank. Asking for the same thing again gets the whole line.
   const what = commandNames(r.command).join(' ');
   const again = L.lastTaught === what;
@@ -600,13 +624,13 @@ function metBefore(cmd) {
   return names.length > 0 && names.every(n => progress.used[n] && progress.used[n] !== L.lv.id);
 }
 
-async function translateAndRun(text) {
-  const r = await think(fixKedmaneeWords(text));
+async function translateAndRun(text, given) {
+  const r = given || await think(fixKedmaneeWords(text));
   if (r.cancelled) return;
   if (!r.command) { if (!r.offline) track('untranslated', { lv: L.lv.id, phase: L.lv.phase, said: text }); say('lam', r.reply || 'น้องล่ามยังไม่เข้าใจ ลองพูดอีกแบบนะ'); return; }
   L.aiUsed++;
   const what = commandNames(r.command).join(' ');
-  if (L.lv.phase === 1 && !L.passed && L.lastTaught !== what && metBefore(r.command)) {
+  if (L.lv.phase === 1 && !L.passed && !L.lv.tutorial && L.lastTaught !== what && metBefore(r.command)) {
     L.lastTaught = what;
     const line = `${what} เธอเคยใช้มาแล้วนะ รอบนี้ลองพิมพ์เองดู ถ้านึกไม่ออกบอกเราอีกรอบ เดี๋ยวเราทำให้`;
     if (!fillIn(r, 'เคยใช้แล้ว: ลองพิมพ์เอง', line)) { lessonCard(r, 'เคยใช้แล้ว: ลองพิมพ์เอง'); say('lam', line); }
@@ -621,6 +645,24 @@ async function translateAndRun(text) {
   }
   if (!L.passed) { L.before = { fs: L.fs.clone(), cwd: L.sh.cwd }; L.ranForYou = true; }   // the challenge replays it from here
   await run(r.command, true);
+}
+
+// .5 practice levels (cj: "เขียนตามไปเลย ไม่ให้ออกนอกทาง"): only the step's example line is accepted, and its Thai is
+// read with the phrase dictionary, not the AI, so every player sees the same instant result.
+const same = (a, b) => a.replace(/\s+/g, ' ').trim() === b.replace(/\s+/g, ' ').trim();
+async function practice(text) {
+  const step = nextStep()?.[2];
+  if (!step?.type) { sys(step?.hint || 'ทำตามรายการในภารกิจทีละข้อนะ', 'mission'); return; }
+  if (!same(text, step.type)) {
+    sys(`ด่านซ้อม: พิมพ์ตามตัวอย่างในช่องพิมพ์ทีละตัว ข้อนี้คือ  ${step.type}`, 'mission');
+    return;
+  }
+  const phase = L.lv.phase;
+  if (!hasThai(text) || STRICT.has(phase)) { L.typedReal = true; return phase === 4 ? run(text) : runAndHelp(text); }
+  const r = { ...offlineInterpret(aiReq(text)), confidence: 1 };
+  if (!r.command) { sys('ด่านซ้อมแปลประโยคนี้ไม่ได้ (บั๊กของเกม) ข้ามไปข้อต่อไปด้วยปุ่มคำใบ้ได้', 'fail'); return; }
+  L.aiUsed++;
+  return phase === 2 ? teach(text, r) : translateAndRun(text, r);
 }
 
 // "Look before you delete": dry-run the command on a copy of the world and list what would disappear.
@@ -648,7 +690,7 @@ async function previewDelete(cmd) {
 async function runAndHelp(text) {
   const res = await run(text);
   if (!res || res.code === 0 || L.passed || !res.stderr) return res;
-  const el = note('<span class="dots">🐧 น้องล่ามกำลังดูว่าผิดตรงไหน</span>', 'thinking');
+  const el = note('<span class="dots">น้องล่ามกำลังดูว่าผิดตรงไหน</span>', 'thinking');
   thinking = true;
   const r = await interpret({ ...aiReq(text), mode: 'fix', error: res.stderr }).finally(() => { thinking = false; });
   el.remove();
@@ -683,6 +725,7 @@ async function run(line, translated = false) {
   res.created = L.fs.allPaths().filter(p => !before.has(p));
   res.cwd = L.sh.cwd;
   res.translated = translated;
+  res.said = L.typing || '';
   L.hist.push(res);
   L.attempts++;
   const phase = L.lv.phase;
@@ -850,13 +893,14 @@ function renderDecoder(stderr) {
     sys('(ช่วงต้นของเฟสนี้สมุดถอดรหัสยังเปิดให้เอง ตั้งแต่ด่าน 4-4 ต้องกดเปิดเอง)');
   }
   if (STRICT.has(phase) && !L.lv.softBook && !L.autoBook) {
-    const el = note(`<button class="book">📖 เปิดสมุดน้องล่าม</button>`, 'decwrap');
+    const el = note(`<button class="book">เปิดสมุดน้องล่าม</button>`, 'decwrap');
     el.querySelector('button').onclick = () => {
       L.decoderOpened = true;
       track('decoder', { lv: L.lv.id, phase: L.lv.phase });
       el.innerHTML = html;
       feed.scrollTop = feed.scrollHeight;
       renderSide();
+      stepProgress();
     };
   } else note(html, 'decwrap');
 }
@@ -864,9 +908,9 @@ function renderDecoder(stderr) {
 async function powerScene() {
   const ov = $('#overlay');
   ov.className = 'overlay power show';
-  ov.innerHTML = '<div>ป้าเซิร์ฟกำลังปิดเครื่อง…</div><div class="small">Stopping all services… 💤</div>';
+  ov.innerHTML = '<div>ป้าเซิร์ฟกำลังปิดเครื่อง…</div><div class="small">Stopping all services…</div>';
   await sleep(1800);
-  ov.innerHTML = '<div>…เปิดเครื่องใหม่แล้ว ✨</div>';
+  ov.innerHTML = '<div>…เปิดเครื่องใหม่แล้ว</div>';
   await sleep(900);
   ov.className = 'overlay';
 }
@@ -874,7 +918,7 @@ async function powerScene() {
 async function wipedScene() {
   const ov = $('#overlay');
   ov.className = 'overlay wiped show';
-  ov.innerHTML = '<div>💥 ป้าเซิร์ฟพังทั้งเครื่อง!</div><div class="small">rm -rf --no-preserve-root / ลบทุกอย่างตั้งแต่ราก ในเครื่องจริงไม่มีปุ่มย้อนเวลา<br>ครั้งนี้เกมย้อนเวลาให้ แต่ห้ามทำบนเครื่องจริงเด็ดขาด</div>';
+  ov.innerHTML = '<div>ป้าเซิร์ฟพังทั้งเครื่อง!</div><div class="small">rm -rf --no-preserve-root / ลบทุกอย่างตั้งแต่ราก ในเครื่องจริงไม่มีปุ่มย้อนเวลา<br>ครั้งนี้เกมย้อนเวลาให้ แต่ห้ามทำบนเครื่องจริงเด็ดขาด</div>';
   await sleep(4000);
   ov.className = 'overlay';
   loadLevel(L.idx, { replay: true, reset: true });
@@ -884,9 +928,9 @@ async function wipedScene() {
 
 function checkLevel() {
   if (L.passed) return;
-  const g = { fs: L.fs, sh: L.sh, res: L.hist[L.hist.length - 1], hist: L.hist };
+  const g = gNow();
   const f = L.lv.fail && L.lv.fail(g);
-  if (f) { sys('⚠️ ' + f, 'fail'); return; }
+  if (f) { sys(f, 'fail'); return; }
   if (L.lv.check(g)) return pass();
   // The command worked but the mission isn't done: say so, because a silent success looks like nothing happened.
   const r = g.res;
@@ -896,7 +940,7 @@ function checkLevel() {
   }
   if (!r || r.code !== 0) return;
   const early = [1, 2, 3].includes(L.lv.phase);
-  if (early && !L.silentShown && !r.stdout && !r.stderr) {
+  if (early && !L.lv.tutorial && !L.silentShown && !r.stdout && !r.stderr) {   // level 0's own line says it
     L.silentShown = true;
     sys('✓ ไม่มีข้อความตอบกลับ = ทำสำเร็จแล้ว (Linux จะเงียบเมื่อทำเสร็จ และจะบ่นเฉพาะตอนมีปัญหา)', 'win');
   }
@@ -997,7 +1041,8 @@ function lostHint(r) {
 function calcStars() {
   const p = L.lv.phase;
   let s;
-  if (p === 1) s = L.typedReal && !L.ranForYou ? 3 : 2;
+  if (L.lv.tutorial) s = 3;   // practice levels: typing the examples through is the whole job
+  else if (p === 1) s = L.typedReal && !L.ranForYou ? 3 : 2;
   else if (p === 2 || p === 3) s = L.typedReal && !L.aiUsed ? 3 : 2;
   else { s = L.attempts <= 3 ? 2 : 1; if (!L.decoderOpened && L.hint < 2) s = 3; }
   if (p === 3 && L.hint >= 1) s = Math.min(s, 2);   // in phase 3 the command name is the whole question
@@ -1016,7 +1061,8 @@ async function pass() {
   progress.unlocked = Math.max(progress.unlocked, Math.min(L.idx + 1, LEVELS.length - 1));
   progress.unlockedId = LEVELS[progress.unlocked].id;
   for (const c of L.lv.cards || []) if (!progress.cards.includes(c)) progress.cards.push(c);
-  for (const r of L.hist) for (const c of r.cmds) if (c.code === 0 && KNOWN.has(c.name) && !progress.used[c.name]) progress.used[c.name] = id;
+  // Practice levels don't count as "met before": phase 1 should still run ls for you in 1-1.
+  if (!L.lv.tutorial) for (const r of L.hist) for (const c of r.cmds) if (c.code === 0 && KNOWN.has(c.name) && !progress.used[c.name]) progress.used[c.name] = id;
   save();
   track('pass', { lv: id, phase: L.lv.phase, live: L.live, stars: L.stars, attempts: L.attempts, hints: L.hint, ai: L.aiUsed,
     typedReal: L.typedReal, decoder: L.decoderOpened, ms: Date.now() - L.t0, looked: lookedFirst() });
@@ -1029,7 +1075,7 @@ async function pass() {
   }
   stage?.setAsleep(lamAsleep() || !!L.lv.lamSleeps);
   const cards = (L.lv.cards || []).map(c => `<span class="cardchip">${esc(c)}</span>`).join(' ');
-  const el = note(`<div class="passbox"><div class="pt">✅ ผ่านด่าน ${esc(id)}</div>` +
+  const el = note(`<div class="passbox"><div class="pt">ผ่านด่าน ${esc(id)}</div>` +
     (cards ? `<div>ได้การ์ดคำสั่ง ${cards}</div>` : '') +
     `<div class="stars">${starStr(L.stars)}</div>` +
     `<div class="why">${esc(starWhy())}</div>` +
@@ -1040,9 +1086,9 @@ async function pass() {
     else loadLevel(L.idx + 1);
   });
   el.querySelector('.again').addEventListener('click', () => loadLevel(L.idx, { replay: true, reset: true }));
-  if (L.lv.phase === 1 && L.stars < 3 && L.lastTranslated && L.hint < 3) {
+  if (L.lv.phase === 1 && !L.lv.tutorial && L.stars < 3 && L.lastTranslated && L.hint < 3) {
     L.challenge = true;
-    sys(`⭐ ท้าพิมพ์เอง: พิมพ์คำสั่งจริง (บรรทัดสีเทา ↳ ในเทอร์มินัล) ด้วยมือตัวเองเพื่อรับดาวที่ 3`, 'mission');
+    sys(`ท้าพิมพ์เอง: พิมพ์คำสั่งจริง (บรรทัดสีเทา ↳ ในเทอร์มินัล) ด้วยมือตัวเองเพื่อรับดาวที่ 3`, 'mission');
   }
   renderSide();
 }
@@ -1060,6 +1106,7 @@ function lookedFirst() {
 function starWhy() {
   const p = L.lv.phase;
   if (L.hint >= 3) return 'ใช้เฉลยของพี่รูท ดาวสูงสุด 1';
+  if (L.lv.tutorial) return 'ซ้อมครบทุกข้อ ได้ครบ 3 ดาว';
   if (p === 1) return L.stars === 3 ? 'พิมพ์คำสั่งจริงเองทั้งด่าน ได้ครบ 3 ดาว!' : 'ดาว 3: พิมพ์คำสั่งจริงเองทั้งด่าน ไม่ให้น้องล่ามรันให้';
   if (p === 3 && L.hint >= 1) return 'ใช้คำใบ้ชื่อคำสั่ง ดาวสูงสุด 2';
   if (p === 2 || p === 3) return L.stars === 3 ? 'พิมพ์คำสั่งจริงเองทั้งด่าน ไม่ต้องให้น้องล่ามแปล!' : 'ดาว 3: พิมพ์คำสั่งจริงเองทั้งด่านโดยไม่ต้องแปล';
@@ -1078,7 +1125,7 @@ async function challenge(text) {
     L.stars = 3;
     progress.stars[L.lv.id] = 3;
     save();
-    sys('⭐⭐⭐ พิมพ์เองได้แล้ว! ได้ครบ 3 ดาว คนใช้ Linux จริงพิมพ์แบบนี้แหละ', 'win');
+    sys('พิมพ์เองได้แล้ว! ได้ครบ 3 ดาว คนใช้ Linux จริงพิมพ์แบบนี้แหละ', 'win');
     renderSide();
   } else {
     sys(`ยังไม่ตรงนะ คำสั่งจริงคือ ${L.lastTranslated} (หรือกด "ด่านถัดไป" ข้ามได้)`, 'fail');
@@ -1111,7 +1158,7 @@ function useHint() {
 function renderSteps() {
   const el = $('#steps');
   if (!L.lv.steps) { el.innerHTML = ''; return; }
-  const g = { fs: L.fs, sh: L.sh, res: L.hist[L.hist.length - 1], hist: L.hist };
+  const g = gNow();
   // Optional steps (good habits like "look before you delete") are marked as recommended, never as missing.
   el.innerHTML = L.lv.steps.map(([t, done, o]) =>
     `<li class="${done(g) ? 'ok' : o?.optional ? 'opt' : ''}">${esc(typeof t === 'function' ? t(g) : t)}${o?.optional ? ' <small>(แนะนำ)</small>' : ''}</li>`).join('');
@@ -1195,15 +1242,36 @@ function hintCost(step) {
 // Most stuck players never press the hint button, and a new player may not know what the box accepts at all.
 // After a few inputs with no step done, or a long silence, the game says what can be typed here and puts the next
 // kind of help one click away.
+// What a level's checks look at. asked = lessons น้องล่าม gave this level (phase 2), decoderOpened = notebook used.
+function gNow() {
+  return { fs: L.fs, sh: L.sh, res: L.hist[L.hist.length - 1], hist: L.hist, asked: L.asked || 0, decoderOpened: !!L.decoderOpened };
+}
+// The first required step not done yet (null when all are done).
+function nextStep() {
+  if (!L?.lv.steps) return null;
+  const g = gNow();
+  return L.lv.steps.find(([, done, o]) => !o?.optional && !done(g)) || null;
+}
 const stepsDone = () => {
-  const g = { fs: L.fs, sh: L.sh, res: L.hist[L.hist.length - 1], hist: L.hist };
+  const g = gNow();
   return (L.lv.steps || []).filter(([, done]) => done(g)).length;
 };
+// A step got done (by a command, a question to น้องล่าม, or opening the notebook): tick it, and in a .5 level
+// introduce the next one and move the hint under the input.
+function stepProgress() {
+  const d = stepsDone();
+  if (d <= (L.doneN || 0)) return false;
+  L.doneN = d; L.noProg = 0;
+  const s = nextStep();
+  if (s?.[2]?.say && !L.passed) say(L.lv.coach || 'lam', s[2].say);
+  renderSteps();
+  setPrompt();
+  return true;
+}
 function afterInput() {
   armIdle();
   if (L.passed) return;
-  const d = stepsDone();
-  if (d > (L.doneN || 0)) { L.doneN = d; L.noProg = 0; return; }
+  if (stepProgress()) return;
   L.noProg = (L.noProg || 0) + 1;
   if (L.noProg % (STRICT.has(L.lv.phase) ? 3 : 4) === 0) offerHelp('tries');
 }
@@ -1222,7 +1290,7 @@ function offerHelp(why) {
   if ((L.offers || 0) >= 3) return;
   L.offers = (L.offers || 0) + 1;
   const ph = L.lv.phase;
-  const g = { fs: L.fs, sh: L.sh, res: L.hist[L.hist.length - 1], hist: L.hist };
+  const g = gNow();
   const i = (L.lv.steps || []).findIndex(([, done, o]) => !o?.optional && !done(g));
   // A card from น้องล่าม is still waiting to be typed: that is the next move, not another sentence.
   const eg = L.cardUp ? null : EG[L.lv.id]?.[Math.max(i, 0)];
@@ -1248,7 +1316,7 @@ $('#mapclose').onclick = closeMap;
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#mappanel').hidden) closeMap(); });
 // Who is playing, top of the side panel.
 $('#player').innerHTML = session
-  ? `👤 <b>${esc(session.name || '')}</b> @${esc(session.username || '')}<button class="linkbtn" id="signout">ออกจากระบบ</button>`
+  ? `<b>${esc(session.name || '')}</b> @${esc(session.username || '')}<button class="linkbtn" id="signout">ออกจากระบบ</button>`
   : `เล่นแบบไม่บันทึก<button class="linkbtn" id="signin-btn">ลงชื่อเข้าเล่น</button>`;
 $('#signout')?.addEventListener('click', signOut);
 $('#signin-btn')?.addEventListener('click', () => { try { localStorage.removeItem('lamshell.mode'); sessionStorage.removeItem('lamshell.mode'); } catch {} location.reload(); });
@@ -1281,8 +1349,8 @@ $('#wipe').onclick = () => {
 (async () => {
   const st = await aiStatus();
   const el = $('#ai');
-  el.textContent = st.ok ? 'AI: ' + st.model : 'แปลแบบออฟไลน์';
-  el.title = st.ok ? 'น้องล่ามใช้ AI แปลภาษาไทย' : 'ไม่มี AI: น้องล่ามแปลจากพจนานุกรมในเกม (ประโยคง่ายๆ ใช้ได้)';
+  el.textContent = st.ok ? '' : 'แปลแบบออฟไลน์';
+  el.title = st.ok ? '' : 'ไม่มี AI: น้องล่ามแปลจากพจนานุกรมในเกม (ประโยคง่ายๆ ใช้ได้)';
   el.className = 'ai ' + (st.ok ? 'on' : 'off');
   const start = Math.min(progress.unlocked, LEVELS.length - 1);
   loadLevel(start);

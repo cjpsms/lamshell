@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ล่ามเชลล์</title>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐧</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cascadia+Mono:wght@400;700&family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
@@ -21,10 +20,10 @@
 <main>
   <aside>
     <div class="brand">
-      <b>🐧 ล่ามเชลล์</b>
+      <b>ล่ามเชลล์</b>
       <span id="total"></span>
-      <span id="ai" class="ai">AI …</span>
-      <button id="sound" class="soundbtn"></button>
+      <span id="ai" class="ai"></span>
+      <button id="sound" class="soundbtn" aria-label="เสียง"></button>
     </div>
     <div id="player" class="player"></div>
 
@@ -66,25 +65,19 @@
   <div class="stage">
     <div class="wt">
       <div class="wt-bar">
-        <div class="wt-tab on" id="termtab" title="เทอร์มินัล">
-          <span class="wt-icon">🐧</span>
+        <button type="button" class="wt-tab on" id="termtab">
           <span id="tabtitle" class="wt-title"></span>
-          <span class="wt-x"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></span>
-        </div>
-        <div class="wt-tab" id="pikitab" hidden title="Piki">
-          <span class="wt-icon" data-ic="book"></span>
-          <span class="wt-title">Piki — สารานุกรมเสรี</span>
-          <span class="wt-x" id="pikiclose" title="ปิดแท็บ"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></span>
-        </div>
-        <span class="wt-btn" id="pikiplus" title="เปิด Piki (คู่มือคำสั่ง)"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1"><path d="M6 .5v11M.5 6h11"/></svg></span>
-        <span class="wt-btn wt-drop"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.1"><path d="M1.5 3.5l3.5 3.5 3.5-3.5"/></svg></span>
-        <span class="wt-drag"></span>
-        <span class="wt-ctl"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1"><path d="M0 5.5h10"/></svg></span><span class="wt-ctl"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1"><rect x=".5" y=".5" width="9" height="9" rx="1"/></svg></span><span class="wt-ctl close"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1"><path d="M.5.5l9 9M9.5.5l-9 9"/></svg></span>
+        </button>
+        <span class="wt-tabwrap" id="pikitab" hidden>
+          <button type="button" class="wt-tab" id="pikitabbtn"><span class="wt-icon" data-ic="book"></span><span class="wt-title">Piki สารานุกรมเสรี</span></button>
+          <button type="button" class="wt-x" id="pikiclose" aria-label="ปิดแท็บ Piki"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></button>
+        </span>
+        <button type="button" class="wt-btn" id="pikiplus" title="เปิด Piki (คู่มือคำสั่ง)" aria-label="เปิด Piki"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.1" aria-hidden="true"><path d="M6 .5v11M.5 6h11"/></svg></button>
       </div>
       <div class="termwrap">
         <div id="term">
           <div id="lines"></div>
-          <div class="inrow"><span id="pcwd" class="pcwd"></span><span id="plabel" class="plabel"></span><input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+          <div class="inrow"><span id="pcwd" class="pcwd"></span><span id="plabel" class="plabel"></span><span class="cmdbox"><span id="ghost" class="ghost" aria-hidden="true"></span><input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false"></span></div>
         </div>
         <div id="overlay" class="overlay"></div>
         <div id="piki" class="pikiwrap" hidden></div>
@@ -94,7 +87,7 @@
 </main>
 <div id="signin" class="signin" hidden>
   <div class="si-box">
-    <div class="si-title">🐧 ล่ามเชลล์</div>
+    <div class="si-title">ล่ามเชลล์</div>
     <div class="si-tabs"><button type="button" data-t="login" class="on">เข้าสู่ระบบ</button><button type="button" data-t="signup">สมัครสมาชิก</button></div>
     <form class="f-login" autocomplete="on" onsubmit="return false">
       <label>ชื่อผู้ใช้<input name="username" autocomplete="username" autocapitalize="off" spellcheck="false"></label>

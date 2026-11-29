@@ -20,7 +20,7 @@ const GLOSS = {
   ls: 'list = ดูรายชื่อของในห้อง', cd: 'change directory = ย้ายไปอยู่ห้องอื่น', cat: 'แสดงเนื้อหาไฟล์บนจอ',
   mkdir: 'make directory = สร้างโฟลเดอร์', cp: 'copy = ก๊อป ของเดิมยังอยู่', mv: 'move = ย้าย (หรือเปลี่ยนชื่อ)',
   rm: 'remove = ลบ ไม่มีถังขยะ', find: 'ค้นหา ลงไปทุกห้องข้างใน', sudo: 'ทำในนามแอดมิน (root)', poweroff: 'ปิดเครื่อง',
-  pwd: 'print working directory = บอกว่าตอนนี้อยู่ที่ไหน',
+  pwd: 'print working directory = บอกว่าตอนนี้อยู่ที่ไหน', touch: 'สร้างไฟล์เปล่า (ถ้ามีอยู่แล้วก็แค่อัปเดตเวลา)',
   '-a': 'all = รวมไฟล์ที่ซ่อนอยู่', '-l': 'แสดงแบบละเอียด', '-r': 'recursive = ทั้งโฟลเดอร์ ลงไปทุกชั้น',
   '-p': 'สร้างชั้นที่ยังไม่มีให้ครบ', '-name': 'ค้นจากชื่อ', '-type': 'ชนิดของที่หา', f: 'f = ไฟล์ (ไม่เอาโฟลเดอร์)',
   '-size': 'ขนาด', '.': 'ห้องที่อยู่ตอนนี้ (และทุกห้องข้างใน)', '..': 'ห้องที่ใหญ่กว่าหนึ่งชั้น', '~': 'บ้านของเรา (/home/student)',
@@ -90,6 +90,11 @@ function intent(raw, req) {
     const word = (text.match(/[a-z0-9_]{2,}/g) || []).find(w => !/^(find|search|mb)$/.test(w)) ||
       (first && first.replace(/\.[a-z]+$/, '').replace(/s$/, ''));
     return word ? `${sudo}find . -name "*${word}*"` : null;
+  }
+  // "สร้างไฟล์ hello.txt" = an empty file (the practice room's first make-something step)
+  if (/สร้างไฟล์|ไฟล์ใหม่|ไฟล์เปล่า|new file|touch/.test(text) && !/โฟลเดอร์/.test(text)) {
+    const name = last || (text.match(/ชื่อ\s*([^\s]+)/) || [])[1];
+    return name ? `touch ${quote(name)}` : null;
   }
   if (/สร้าง|ทำโฟลเดอร์|new folder|mkdir/.test(text)) {
     const name = last || (text.match(/ชื่อ\s*([^\s]+)/) || [])[1];
