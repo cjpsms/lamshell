@@ -57,7 +57,7 @@ function show() {
         put(MODE, 'student');
         start();
       } catch (x) {
-        err.textContent = x.message === 'Failed to fetch' ? 'ติดต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง หรือเล่นแบบไม่บันทึก' : x.message;
+        err.textContent = x.message === 'Failed to fetch' ? 'ติดต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง หรือกดเล่นเลย (บันทึกในเบราว์เซอร์นี้เท่านั้น)' : x.message;
         ready();
       }
     });
@@ -86,5 +86,7 @@ if (saved?.token) {
 } else if (guestTab()) start();
 else {
   // No server (e.g. the web demo): nothing to sign in to, so play without saving straight away.
-  fetch('api/health', { signal: AbortSignal.timeout(2500) }).then(r => r.json()).then(() => show()).catch(start);
+  // translate.js reuses this answer, so the static build asks (and gets a 404) once, not twice.
+  window.lamHealth = fetch('api/health', { signal: AbortSignal.timeout(2500) }).then(r => r.json());
+  window.lamHealth.then(() => show()).catch(start);
 }
