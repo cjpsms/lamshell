@@ -70,21 +70,24 @@ async function simRun(cmd) {
 }
 
 const dir = mkdtempSync('/var/tmp/lamshell-gnu-')   // same disk as /etc: mv there is a rename, like on the game's one-disk machine;
-let same = 0;
+let same = 0, ver = '';
 const diff = [];
-for (const cmd of CASES) {
-  rmSync(dir, { recursive: true }); mkdirSync(dir);
-  for (const [k, v] of Object.entries(FILES)) {
-    const p = `${dir}/${k}`;
-    mkdirSync(p.slice(0, p.lastIndexOf('/')), { recursive: true });
-    if (v === null) mkdirSync(p, { recursive: true }); else writeFileSync(p, v + '\n');
+try {   // both temp folders go away even if a case throws
+  for (const cmd of CASES) {
+    rmSync(dir, { recursive: true }); mkdirSync(dir);
+    for (const [k, v] of Object.entries(FILES)) {
+      const p = `${dir}/${k}`;
+      mkdirSync(p.slice(0, p.lastIndexOf('/')), { recursive: true });
+      if (v === null) mkdirSync(p, { recursive: true }); else writeFileSync(p, v + '\n');
+    }
+    const real = realRun(dir, cmd), sim = await simRun(cmd);
+    if (real.join('\n') === sim.join('\n')) same++;
+    else diff.push({ cmd, real, sim });
   }
-  const real = realRun(dir, cmd), sim = await simRun(cmd);
-  if (real.join('\n') === sim.join('\n')) same++;
-  else diff.push({ cmd, real, sim });
+  ver = spawnSync('bash', ['-c', 'ls --version | head -1; bash --version | head -1; find --version | head -1'], { encoding: 'utf8', env: { PATH } }).stdout.trim().split('\n').join(' / ');
+} finally {
+  rmSync(dir, { recursive: true, force: true });
+  rmSync(gnuShim, { recursive: true, force: true });
 }
-rmSync(dir, { recursive: true });
 for (const d of diff) console.log(`✗ ${d.cmd}\n    real: ${d.real.join(' ⏎ ') || '(nothing)'}\n    game: ${d.sim.join(' ⏎ ') || '(nothing)'}`);
-const ver = spawnSync('bash', ['-c', 'ls --version | head -1; bash --version | head -1; find --version | head -1'], { encoding: 'utf8', env: { PATH } }).stdout.trim().split('\n').join(' / ');
-rmSync(gnuShim, { recursive: true });
 console.log(`\n${same}/${CASES.length} error cases match real bash/coreutils (${ver})`);

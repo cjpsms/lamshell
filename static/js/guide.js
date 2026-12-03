@@ -3,6 +3,7 @@
 // indented code, rules, bold, inline code and links. No dependency, so it works offline.
 
 import { PAGES } from './piki.js';
+import { LEVELS } from './levels.js';
 
 const DOCS = [
   ['README.md', 'เริ่มที่นี่'],
@@ -36,7 +37,8 @@ function href(url) {
 
 function inline(text) {
   const codes = [];
-  let s = text.replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
+  // `\|` is how a Markdown table writes a pipe; GitHub shows it as `|`, and so must we (inside code too).
+  let s = text.replace(/\\\|/g, '|').replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
   s = esc(s);
   s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => {
     const [h, ext] = href(url.replace(/&amp;/g, '&'));
@@ -49,12 +51,13 @@ function inline(text) {
   return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[i])}</code>`);
 }
 
-// Split a table row on | that is not inside `code`.
+// Split a table row on | that is neither inside `code` nor escaped as \| (inline() turns \| into |).
 function cells(line) {
-  const out = []; let cur = '', code = false;
+  const out = []; let cur = '', code = false, prev = '';
   for (const ch of line.trim().replace(/^\||\|$/g, '')) {
     if (ch === '`') code = !code;
-    if (ch === '|' && !code) { out.push(cur.trim()); cur = ''; } else cur += ch;
+    if (ch === '|' && !code && prev !== '\\') { out.push(cur.trim()); cur = ''; } else cur += ch;
+    prev = ch;
   }
   out.push(cur.trim());
   return out;
@@ -123,20 +126,24 @@ function commandCard() {
   // Piki pages often open with the mistake ("cd muisc", find without 2>/dev/null); the card wants the working form.
   // Same test piki.js uses to colour error lines.
   const isErr = out => (out || '').split('\n').some(l => /^(bash|ls|cd|cat|mkdir|cp|mv|rm|find|grep|wc|xargs|sudo): |^(Sorry|Failed|Usage|Try) /.test(l));
+  // A level's own answer (every step of LEVELS[].solution) never goes on the card, so the card is not a crib sheet.
+  const answers = new Set(LEVELS.flatMap(l => String(l.solution || '').split(/\s*(?:→|แล้ว|&&|;)\s*/)).map(s => s.trim()).filter(Boolean));
   // First working example in page order: a terminal block with no error, or a table row that starts with the command.
   const example = p => {
     const blocks = (p.sections || []).flatMap(([, bs]) => bs);
+    const ok = c => c && !answers.has(c.trim());
     for (const b of blocks) {
-      if (b.code && !isErr(b.out)) return b.code;
-      const cell = b.rows?.[0]?.[0];
-      if (cell && (cell === p.title || cell.startsWith(p.title + ' '))) return cell;
+      if (b.code && !isErr(b.out) && ok(b.code)) return b.code;
+      for (const [cell] of b.rows || []) if ((cell === p.title || cell?.startsWith(p.title + ' ')) && ok(cell)) return cell;
     }
-    return blocks.find(b => b.code)?.code || '';
+    // The error page's example is an error on purpose; anything else with no usable example stays blank.
+    const first = blocks.find(b => b.code && ok(b.code));
+    return p.id === 'read-error' && first ? first.code : '';
   };
   const text = s => inline(String(s).replace(/\[\[[^|\]]+\|([^\]]+)\]\]|\[\[([^\]]+)\]\]/g, '$1$2'));
   return `<h1>การ์ดคำสั่ง</h1>
-    <p>สร้างจากหน้า Piki ในเกม (<code>static/js/piki.js</code>) ตัวอย่างใช้ไฟล์คนละชื่อกับในด่าน
-    เหมือนใน Piki นักเรียนจึงต้องปรับเอง ไม่ได้ลอกเฉลย พิมพ์แจกหรือติดข้างจอได้</p>
+    <p>สร้างจากหน้า Piki ในเกม (<code>static/js/piki.js</code>) ตัดตัวอย่างที่ตรงกับเฉลยของด่านใดด่านหนึ่งออก
+    นักเรียนจึงต้องปรับตัวอย่างให้เข้ากับภารกิจเอง พิมพ์แจกหรือติดข้างจอได้ หัวข้อที่ไม่มีตัวอย่างให้เปิดหน้า Piki ในเกม</p>
     <p>อ่าน error: <code>ชื่อโปรแกรมที่บ่น : สิ่งที่มันบ่นถึง : เหตุผล</code></p>
     <div class="tbl"><table class="card"><thead><tr><th>คำสั่ง / เรื่อง</th><th>ทำอะไร</th><th>ตัวอย่าง</th><th>พบครั้งแรก</th></tr></thead><tbody>` +
     PAGES.map(p => `<tr><td><strong>${esc(p.title)}</strong></td><td>${text(p.short)}</td>` +
@@ -164,7 +171,10 @@ function sheetify(root) {
     s.className = 'sheet';
     const band = document.createElement('div');
     band.className = 'band';
-    band.innerHTML = '<span>ล่ามเชลล์ · ใบงานอ่าน error</span><span>อ่านให้ครบ 3 ส่วน: ใครบ่น / เรื่องอะไร / เพราะอะไร</span>';
+    // Sheets with error text to read get the 3-part reminder; the bridge sheet (reading commands) does not.
+    band.innerHTML = s.querySelector('pre')
+      ? '<span>ล่ามเชลล์ · ใบงานอ่าน error</span><span>อ่านให้ครบ 3 ส่วน: ใครบ่น / เรื่องอะไร / เพราะอะไร</span>'
+      : '<span>ล่ามเชลล์ · ใบงานอ่านคำสั่ง</span><span>ข้อมูลไหลจากซ้ายไปขวา</span>';
     s.prepend(band);
     const old = h.nextElementSibling;
     if (old?.tagName === 'P' && old.textContent.startsWith('ชื่อ')) old.remove();
@@ -209,7 +219,9 @@ function slug(t) { return t.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-'
 nav.innerHTML = DOCS.map(([f, t]) => `<a href="#${f}">${t}</a>`).join('');
 
 async function show() {
-  const [file, frag] = decodeURIComponent(location.hash.slice(1) || 'README.md').split('/');
+  let hash = location.hash.slice(1) || 'README.md';
+  try { hash = decodeURIComponent(hash); } catch { hash = 'README.md'; }   // e.g. "#%": open the start page
+  const [file, frag] = hash.split('/');
   const doc = DOCS.find(d => d[0] === file) || DOCS[0];
   for (const a of nav.children) a.classList.toggle('on', a.getAttribute('href') === '#' + doc[0]);
   view.setAttribute('aria-busy', 'true');
