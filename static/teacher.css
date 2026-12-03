@@ -176,11 +176,47 @@ dialog p { margin: 0; white-space: pre-line; }
 ::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 4px; }
 h2[title], th[title] { text-decoration: underline dotted var(--line2); text-underline-offset: 3px; cursor: help; }
 
+/* ---- teacher guide (guide.html): long Thai text, so a reading width and a larger size than the tables ---- */
+.guide header .btn { margin-left: auto; }
+.doc { max-width: 78ch; font-size: 15px; line-height: 1.75; }
+.doc h1 { font-size: 22px; margin: 0 0 12px; }
+.doc h2 { font-size: 17px; margin: 30px 0 10px; }
+.doc h3 { font-size: 15px; margin: 22px 0 6px; }
+.doc p, .doc ul, .doc ol { margin: 0 0 12px; }
+.doc li { margin: 3px 0; }
+.doc li > ul, .doc li > ol { margin: 4px 0; }
+.doc hr { border: 0; border-top: 1px solid var(--line2); margin: 28px 0; }
+.doc pre { background: var(--panel); border: 1px solid var(--line); padding: 8px 12px; overflow-x: auto; margin: 0 0 12px; }
+.doc code { background: var(--panel); padding: 0 3px; border-radius: 3px; }
+.doc pre code { background: none; padding: 0; }
+.doc .tbl { margin: 0 0 14px; }
+.doc table { font-size: 14px; }
+.doc th, .doc td { white-space: normal; position: static; }
+.doc a { text-decoration: underline; text-underline-offset: 2px; }
+
+/* Paper is white whatever theme the screen uses, so put the light colours back (this block comes after the dark one). */
 @media print {
-  body { background: #fff; color: #000; }
-  header, nav, #csv, button { display: none !important; }
-  main, .main { overflow: visible !important; height: auto !important; }
-  table { font-size: 11pt; }
-  th, td { border: 1px solid #999; }
-  tr { break-inside: avoid; }
+  :root {
+    --bg: #ffffff; --panel: #f2f2f2; --hover: #ffffff; --line: #999999; --line2: #777777;
+    --text: #000000; --muted: #444444; --accent: #0b62c4; --accent-fg: #ffffff;
+    --red: #b3261e; --red-bg: #ffffff; --amber: #8a5a00; --amber-bg: #ffffff; --green: #1f7a33; --green-bg: #ffffff;
+    --star: #8a5a00;
+    color-scheme: light;
+  }
+  body { background: #fff; color: #000; font-size: 11pt; }
+  header, nav, #csv, button, .back { display: none !important; }
+  .body { display: block; min-height: 0; }
+  main { max-width: none; padding: 0; }
+  /* Wide tables wrap onto the page instead of scrolling sideways, which paper cannot do. */
+  .tbl { overflow: visible; }
+  table { font-size: 10pt; }
+  th, td { border: 1px solid #999; white-space: normal; }
+  th, .grid .sticky { position: static; }
+  thead { display: table-header-group; }
+  tr, .seat, .attempt { break-inside: avoid; }
+  .seat.off { opacity: 1; }
+  /* Guide sections are split by a rule: start each on a new sheet so one worksheet is one page. */
+  .doc { max-width: none; font-size: 11pt; }
+  .doc hr { border: 0; margin: 0; break-after: page; }
+  .doc a { color: #000; }
 }

@@ -9,6 +9,8 @@ tools/voices/voice_ids.json
 tools/voices/raw/
 data/
 config.json
+# copied from teacher/ by the Pages workflow only
+static/teacher-docs/
 
 # voice-generation scripts live outside the repo (cj, 2026-09-27)
 tools/

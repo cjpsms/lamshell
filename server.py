@@ -23,6 +23,7 @@ import settings
 
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
+TEACHER_DOCS = ROOT / "teacher"
 LOG_DIR = ROOT / "logs"
 
 
@@ -362,8 +363,23 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(data)
             return
+        if path.startswith("/teacher-docs/"):
+            # The teacher guide (teacher/*.md) for static/guide.html. A plain name only, so nothing outside teacher/.
+            name = urllib.parse.unquote(path[len("/teacher-docs/"):])
+            f = TEACHER_DOCS / name
+            if not re.fullmatch(r"[A-Za-z0-9_-]+\.md", name) or not f.is_file():
+                return self.send_error(404)
+            data = f.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/markdown; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if path == "/teacher":
             self.path = "/teacher.html"
+        if path == "/guide":
+            self.path = "/guide.html"
         return super().do_GET()
 
     def do_POST(self):

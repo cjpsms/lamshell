@@ -1,0 +1,139 @@
+// Teacher guide reader: renders teacher/*.md (served at teacher-docs/) so the guide works on a school LAN
+// with no internet. Handles only the Markdown the guide uses: headings, paragraphs, lists, tables,
+// indented code, rules, bold, inline code and links. No dependency, so it works offline.
+
+const DOCS = [
+  ['README.md', 'เริ่มที่นี่'],
+  ['guide.md', 'คู่มือครู'],
+  ['curriculum-map.md', 'เทียบหลักสูตร'],
+  ['lesson-plans.md', 'แผนการสอน'],
+  ['classroom-flow.md', 'ลำดับในคาบ'],
+  ['worksheets.md', 'ใบงาน'],
+  ['exit-tickets.md', 'คำถามท้ายคาบ'],
+  ['rubric.md', 'เกณฑ์ประเมิน'],
+  ['accessibility.md', 'การเข้าถึง'],
+];
+const REPO = 'https://github.com/cjpsms/lamshell/blob/main/';
+const nav = document.getElementById('docs');
+const view = document.getElementById('doc');
+
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+function href(url) {
+  if (/^https?:/.test(url)) return [url, true];
+  const [file, frag] = url.split('#');
+  if (DOCS.some(d => d[0] === file)) return ['#' + file + (frag ? '/' + frag : ''), false];
+  // ../README.th.md and other repo files are not served here: send them to GitHub.
+  return [REPO + file.replace(/^\.\.\//, ''), true];
+}
+
+function inline(text) {
+  const codes = [];
+  let s = text.replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
+  s = esc(s);
+  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => {
+    const [h, ext] = href(url.replace(/&amp;/g, '&'));
+    return `<a href="${esc(h)}"${ext ? ' target="_blank" rel="noopener"' : ''}>${label}</a>`;
+  });
+  s = s.replace(/(^|[\s(])(https?:\/\/[^\s)<]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[i])}</code>`);
+}
+
+// Split a table row on | that is not inside `code`.
+function cells(line) {
+  const out = []; let cur = '', code = false;
+  for (const ch of line.trim().replace(/^\||\|$/g, '')) {
+    if (ch === '`') code = !code;
+    if (ch === '|' && !code) { out.push(cur.trim()); cur = ''; } else cur += ch;
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+function render(md) {
+  const lines = md.replace(/\r/g, '').split('\n');
+  const html = [];
+  let i = 0;
+  const isList = l => /^(\s*)([-*]|\d+\.)\s+/.test(l);
+  while (i < lines.length) {
+    const l = lines[i];
+    if (!l.trim()) { i++; continue; }
+    let m;
+    if ((m = l.match(/^(#{1,4})\s+(.*)/))) {
+      const n = m[1].length;
+      html.push(`<h${n}>${inline(m[2])}</h${n}>`); i++; continue;
+    }
+    if (/^---+\s*$/.test(l)) { html.push('<hr>'); i++; continue; }
+    if (/^ {4}/.test(l)) {
+      const block = [];
+      while (i < lines.length && (/^ {4}/.test(lines[i]) || (!lines[i].trim() && /^ {4}/.test(lines[i + 1] || '')))) {
+        block.push(lines[i].slice(4)); i++;
+      }
+      html.push(`<pre><code>${esc(block.join('\n'))}</code></pre>`); continue;
+    }
+    if (/^\|/.test(l) && /^\|?\s*:?-{3,}/.test(lines[i + 1] || '')) {
+      const head = cells(l); i += 2;
+      const rows = [];
+      while (i < lines.length && /^\|/.test(lines[i])) rows.push(cells(lines[i++]));
+      html.push('<div class="tbl"><table><thead><tr>' + head.map(c => `<th>${inline(c)}</th>`).join('') +
+        '</tr></thead><tbody>' + rows.map(r => '<tr>' + r.map(c => `<td>${inline(c)}</td>`).join('') + '</tr>').join('') +
+        '</tbody></table></div>');
+      continue;
+    }
+    if (isList(l)) {
+      // One list level per indent; a non-list line indented under an item continues that item.
+      const stack = [];
+      while (i < lines.length && lines[i].trim() && (isList(lines[i]) || /^\s+\S/.test(lines[i]))) {
+        const cur = lines[i];
+        const lm = cur.match(/^(\s*)([-*]|\d+\.)\s+(.*)/);
+        if (!lm) { html.push(' ' + inline(cur.trim())); i++; continue; }
+        const ind = lm[1].length, tag = /\d/.test(lm[2]) ? 'ol' : 'ul';
+        while (stack.length && ind < stack[stack.length - 1].ind) html.push(`</li></${stack.pop().tag}>`);
+        const top = stack[stack.length - 1];
+        if (!top || ind > top.ind) {
+          const start = tag === 'ol' && lm[2] !== '1.' ? ` start="${parseInt(lm[2])}"` : '';
+          html.push(`<${tag}${start}><li>`); stack.push({ ind, tag });
+        } else html.push('</li><li>');
+        html.push(inline(lm[3])); i++;
+      }
+      while (stack.length) html.push(`</li></${stack.pop().tag}>`);
+      continue;
+    }
+    const para = [];
+    while (i < lines.length && lines[i].trim() && !/^(#{1,4}\s|---+\s*$|\||    )/.test(lines[i]) && !isList(lines[i])) {
+      para.push(lines[i].trim()); i++;
+    }
+    html.push(`<p>${inline(para.join(' '))}</p>`);
+  }
+  return html.join('');
+}
+
+function slug(t) { return t.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, ''); }
+
+nav.innerHTML = DOCS.map(([f, t]) => `<a href="#${f}">${t}</a>`).join('');
+
+async function show() {
+  const [file, frag] = decodeURIComponent(location.hash.slice(1) || 'README.md').split('/');
+  const doc = DOCS.find(d => d[0] === file) || DOCS[0];
+  for (const a of nav.children) a.classList.toggle('on', a.getAttribute('href') === '#' + doc[0]);
+  view.setAttribute('aria-busy', 'true');
+  view.innerHTML = '<p class="muted">กำลังโหลด…</p>';
+  try {
+    const r = await fetch('teacher-docs/' + doc[0]);
+    if (!r.ok) throw new Error(r.status);
+    view.innerHTML = render(await r.text());
+    for (const h of view.querySelectorAll('h1, h2, h3')) h.id = slug(h.textContent);
+    document.title = `${doc[1]} · ล่ามเชลล์ คู่มือครู`;
+    const target = frag && document.getElementById(slug(frag));
+    if (target) target.scrollIntoView(); else window.scrollTo(0, 0);
+  } catch (e) {
+    view.innerHTML = `<p class="err">เปิดไฟล์ ${esc(doc[0])} ไม่ได้ (${esc(String(e.message))})</p>
+      <p>ถ้าเปิดหน้านี้จากไฟล์ในเครื่องโดยตรง ให้เปิดผ่านเซิร์ฟเวอร์ของเกม (<code>./lamshell</code>) แทน
+      หรืออ่านฉบับบน <a href="${REPO}teacher/${esc(doc[0])}" target="_blank" rel="noopener">GitHub</a></p>`;
+  }
+  view.removeAttribute('aria-busy');
+}
+document.getElementById('print').addEventListener('click', () => print());
+addEventListener('hashchange', show);
+show();

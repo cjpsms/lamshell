@@ -1,6 +1,6 @@
 # LamShell (ล่ามเชลล์)
 
-[ภาษาไทย](README.th.md) · **Play online: https://cjpsms.github.io/lamshell/** (dictionary mode, nothing saved)
+[ภาษาไทย](README.th.md) · **Play online: https://cjpsms.github.io/lamshell/** (dictionary mode, nothing saved on a server: progress stays in this browser)
 
 **A browser game that teaches Thai high-school students the Linux terminal.** Players start by typing messy Thai,
 and the help fades out phase by phase until they type real commands and read errors on their own. Everything runs
@@ -64,7 +64,8 @@ is split into *who complains / about what / why* with a Thai explanation that fa
   the interpreter could not translate, per-question quiz results, and a CSV export.
 - **Teacher guide** (Thai) in [teacher/](teacher/README.md): how to run it in class, lesson plans per phase, paper
   worksheets and exit tickets, a rubric, classroom flow, accessibility notes, privacy notes, and how the game
-  relates to the IPST computing textbooks.
+  relates to the IPST computing textbooks. To read or print it in the browser, open `/guide` on the local server
+  (works with no internet; the teacher dashboard links to it) or https://cjpsms.github.io/lamshell/guide.html.
 - **Research metrics**: repeated-error rate, reliance on the translator, decoder use, and look-before-delete rate,
   to measure whether starting in the mother tongue and fading it out really improves exact syntax and error reading.
 
