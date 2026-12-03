@@ -128,7 +128,7 @@ function commandCard() {
   // Same test piki.js uses to colour error lines.
   const isErr = out => (out || '').split('\n').some(l => /^(bash|ls|cd|cat|mkdir|cp|mv|rm|find|grep|wc|xargs|sudo): |^(Sorry|Failed|Usage|Try) /.test(l));
   // A level's own answer (every step of LEVELS[].solution) never goes on the card, so the card is not a crib sheet.
-  // Bracketed notes are not commands, "แล้ว" / "และ" separate steps only as words of their own, and and quotes or `\ ` are
+  // Bracketed notes are not commands, "แล้ว" / "และ" separate steps only as words of their own, and quotes or `\ ` are
   // ignored when comparing (cat 'a b', cat "a b" and cat a\ b are the same answer).
   const norm = s => s.replace(/\\ /g, ' ').replace(/["']/g, '').replace(/\s+/g, ' ').trim();
   const answers = new Set(LEVELS.flatMap(l => String(l.solution || '').replace(/\([^)]*\)/g, ' ')

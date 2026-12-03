@@ -13,18 +13,31 @@ import { createRequire } from 'node:module';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'static', 'pdf');
-const PORT = 47000 + Math.floor(Math.random() * 900);
 
 let chromium;
 try { ({ chromium } = createRequire(join(process.cwd(), 'x'))('playwright')); }
 catch { console.error('Playwright not found. Install it (npm i -g playwright) and run:  NODE_PATH=$(npm root -g) node scripts/make-pdf.mjs'); process.exit(1); }
 
-// The game's own request handler, on a spare local port (no config.json needed for static pages).
+// The game's own request handler (no config.json needed for static pages). Python binds port 0, so the system
+// picks a free port, and prints it as its first line.
 const srv = spawn('python3', ['-c', `import sys; sys.path.insert(0, ${JSON.stringify(ROOT)}); import server
 from http.server import ThreadingHTTPServer
-ThreadingHTTPServer(("127.0.0.1", ${PORT}), server.Handler).serve_forever()`], { stdio: 'inherit' });
-let srvExit = null;   // set if python dies (port taken, import error), so the wait below can say so
-srv.on('exit', code => { srvExit = code; });
+s = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+print(s.server_address[1], flush=True)
+s.serve_forever()`], { stdio: ['ignore', 'pipe', 'inherit'] });
+
+const port = new Promise((resolve, reject) => {
+  const timer = setTimeout(() => reject(new Error('the local server did not start within 10 s')), 10000);
+  const fail = msg => { clearTimeout(timer); reject(new Error(msg)); };
+  srv.on('error', e => fail(e.code === 'ENOENT' ? 'python3 not found' : `could not start python3: ${e.message}`));
+  srv.on('exit', code => fail(`the local server exited (code ${code}) before serving`));
+  let out = '';
+  srv.stdout.on('data', d => {
+    out += d;
+    if (out.includes('\n')) { clearTimeout(timer); resolve(Number(out.split('\n')[0])); }
+  });
+});
+port.catch(() => {});   // handled where it is awaited, below
 
 const FOOTER = `<div style="width:100%;padding:0 16mm;font:8px sans-serif;color:#555;display:flex;justify-content:space-between">
   <span>LamShell</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`;
@@ -36,16 +49,10 @@ const JOBS = [
 
 let browser;
 try {
+  const PORT = await port;
   mkdirSync(OUT, { recursive: true });
   browser = await chromium.launch();
   const page = await browser.newPage();
-  let up = false;
-  for (let i = 0; i < 50 && srvExit === null; i++) {   // wait up to 10 s for the server to come up
-    try { await page.goto(`http://127.0.0.1:${PORT}/guide`); up = true; break; } catch { await new Promise(r => setTimeout(r, 200)); }
-  }
-  if (!up) throw new Error(srvExit !== null
-    ? `the local server exited (code ${srvExit}) before serving; is port ${PORT} taken? run again for another port`
-    : `the local server did not answer on port ${PORT} within 10 s`);
   for (const job of JOBS) {
     await page.goto(`http://127.0.0.1:${PORT}/guide#${job.doc}`);
     await page.reload();
@@ -59,7 +66,10 @@ try {
     await page.emulateMedia({ media: 'screen' });
     console.log('wrote static/pdf/' + job.file);
   }
+} catch (e) {
+  console.error('make-pdf: ' + e.message);
+  process.exitCode = 1;
 } finally {
   await browser?.close();
-  srv.kill();
+  if (srv.pid) srv.kill();
 }
