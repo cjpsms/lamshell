@@ -175,3 +175,12 @@ dialog p { margin: 0; white-space: pre-line; }
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 4px; }
 h2[title], th[title] { text-decoration: underline dotted var(--line2); text-underline-offset: 3px; cursor: help; }
+
+@media print {
+  body { background: #fff; color: #000; }
+  header, nav, #csv, button { display: none !important; }
+  main, .main { overflow: visible !important; height: auto !important; }
+  table { font-size: 11pt; }
+  th, td { border: 1px solid #999; }
+  tr { break-inside: avoid; }
+}
