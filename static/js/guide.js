@@ -37,8 +37,8 @@ function href(url) {
 
 function inline(text) {
   const codes = [];
-  // `\|` is how a Markdown table writes a pipe; GitHub shows it as `|`, and so must we (inside code too).
-  let s = text.replace(/\\\|/g, '|').replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
+  // Outside tables `\|` stays as written, as on GitHub; table cells are un-escaped by cells().
+  let s = text.replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
   s = esc(s);
   s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => {
     const [h, ext] = href(url.replace(/&amp;/g, '&'));
@@ -51,7 +51,8 @@ function inline(text) {
   return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[i])}</code>`);
 }
 
-// Split a table row on | that is neither inside `code` nor escaped as \| (inline() turns \| into |).
+// Split a table row on | that is neither inside `code` nor escaped as \|. In table cells only, `\|` is how
+// Markdown writes a pipe; GitHub shows it as `|` (inside code too), and so must we.
 function cells(line) {
   const out = []; let cur = '', code = false, prev = '';
   for (const ch of line.trim().replace(/^\||\|$/g, '')) {
@@ -60,7 +61,7 @@ function cells(line) {
     prev = ch;
   }
   out.push(cur.trim());
-  return out;
+  return out.map(c => c.replace(/\\\|/g, '|'));
 }
 
 function render(md) {
@@ -127,11 +128,15 @@ function commandCard() {
   // Same test piki.js uses to colour error lines.
   const isErr = out => (out || '').split('\n').some(l => /^(bash|ls|cd|cat|mkdir|cp|mv|rm|find|grep|wc|xargs|sudo): |^(Sorry|Failed|Usage|Try) /.test(l));
   // A level's own answer (every step of LEVELS[].solution) never goes on the card, so the card is not a crib sheet.
-  const answers = new Set(LEVELS.flatMap(l => String(l.solution || '').split(/\s*(?:→|แล้ว|&&|;)\s*/)).map(s => s.trim()).filter(Boolean));
+  // Bracketed notes are not commands, "แล้ว" / "และ" separate steps only as words of their own, and and quotes or `\ ` are
+  // ignored when comparing (cat 'a b', cat "a b" and cat a\ b are the same answer).
+  const norm = s => s.replace(/\\ /g, ' ').replace(/["']/g, '').replace(/\s+/g, ' ').trim();
+  const answers = new Set(LEVELS.flatMap(l => String(l.solution || '').replace(/\([^)]*\)/g, ' ')
+    .split(/\s*(?:→|&&|;)\s*|\s+(?:แล้ว|และ)\s+/)).map(norm).filter(Boolean));
   // First working example in page order: a terminal block with no error, or a table row that starts with the command.
   const example = p => {
     const blocks = (p.sections || []).flatMap(([, bs]) => bs);
-    const ok = c => c && !answers.has(c.trim());
+    const ok = c => c && !answers.has(norm(c));
     for (const b of blocks) {
       if (b.code && !isErr(b.out) && ok(b.code)) return b.code;
       for (const [cell] of b.rows || []) if ((cell === p.title || cell?.startsWith(p.title + ' ')) && ok(cell)) return cell;
