@@ -1,0 +1,26 @@
+{"round": 1, "score": 79, "good": [
+"Guide page bugs from the outside review are fixed: command cards no longer leak level answers written with other quotes or '\\ ', bracketed notes are stripped before splitting solutions (mkdir backup is back in the answer set), and '\\|' is un-escaped only in table cells as on GitHub.",
+"make-pdf.mjs lets python bind port 0 and read the real port back, so there is no port race or retry loop; a missing python3 gives one clear line and exit 1. Verified by the lead and the checker.",
+"New 8-item pre-test / post-test sheet (5 multiple choice, 3 open, 2 items per phase group) with a key that says what counts as right, including the bash wake.sh judgement call. It says plainly that it is untested and should not be used for grading.",
+"Phase sheets 1-4 now have 6 items each, with a fix-the-command item and a predict-the-output item. The checker ran all 8 new items in the game Shell and they match the key and real bash. No new error text was written.",
+"classroom-flow.md has a 9-bullet first-class checklist (where each student stopped, where the class got stuck, time per phase, hint use, pre/post counts, device problems). It says honestly that the package has not been tried with students, teachers or a screen reader.",
+"Rules held: gnu-errors 94/94, no em dash in teacher/, no invented facts or sources, no AI attribution, PDFs rebuilt and committed with the md (student PDF 6 pages, key 2), working tree clean.",
+"The work stayed close to what teachers need on paper. The game itself was not touched, so saves and level ids are unchanged."
+],
+"problems": [
+"The two fixes from check-1-4 are still open: phase 2 item 6 and phase 4 item 6 expect 'ไม่ขึ้นอะไร' but do not tell students to write it (phase 1 item 6 does), so a blank cannot be told apart from no answer. README.md line 67 is still about 163 characters.",
+"Phase 4 sheet is at the edge of one A4 page (about 17 px left), and the print CSS was squeezed for every phase sheet. Item 1's follow-up question ('ต้องทำอะไรก่อน...') has no answer line, only a gap, and lines are tight for handwriting. Any later edit to phase 4 can push it onto a second page.",
+"guide.html, teacher.html and index.html still load IBM Plex Sans Thai and Cascadia Mono from fonts.googleapis.com. On a school network that is offline or filtered, the Thai text and the terminal fall back to system fonts, and the PDFs depend on the network at build time.",
+"Command-card rows for poweroff, pwd, quotes and exit code are blank, because their only working examples are level answers and are now filtered out. The card looks unfinished on those rows.",
+"Nothing in the package has evidence from a real class. That is stated honestly, but it caps the score: timings in the lesson plans and the difficulty of the test items are still guesses.",
+"Pre/post test item 1 is the same question as phase 1 item 3, so students who did the phase sheet see it again. This is small but makes the post-test result look better than it is.",
+"No game-quality work this round, so earlier game issues are carried over unchanged. The round improved paper material only."
+],
+"next_round_topics": [
+"Close the check-1-4 fixes: add the 'ถ้าไม่ขึ้น ให้เขียนว่า \"ไม่ขึ้นอะไร\"' note to phase 2 item 6 and phase 4 item 6, give phase 4 item 1's follow-up a real answer line, re-wrap README.md lines 65-68 to about 120 characters, then rebuild the PDFs and check the student PDF is still 6 pages. Drop the phase 4 fix-the-command item rather than squeeze the CSS further.",
+"Self-host the fonts: put the IBM Plex Sans Thai and Cascadia Mono woff2 files (both OFL) and their licence text in static/fonts/, switch guide.html, teacher.html and index.html to @font-face, check that server.py serves .woff2 with the right MIME type, and confirm the pages and make-pdf work with no internet.",
+"Fill the blank command-card rows (poweroff, pwd, quotes, exit code) by adding non-answer examples to those Piki/help pages in levels.js without changing level ids, or have the card show a 'see level X-Y' pointer instead of an empty cell.",
+"Replace pre/post test item 1 with a fresh item on the same idea, so it does not repeat phase 1 item 3, and update the key.",
+"Do a game-side pass from the teacher's seat: open teacher.html with sample saves, check the dashboard's CSV export and the 'most common errors' view against what the first-class checklist asks teachers to record, and link the two so the checklist says where each number comes from in the dashboard.",
+"Add a one-page printable quick-start for teachers (what to open, the order of sheets, what to do when a student is stuck) built from the existing guide, in the same PDF pipeline."
+]}
