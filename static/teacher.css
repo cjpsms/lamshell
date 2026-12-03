@@ -265,6 +265,13 @@ h2[title], th[title] { text-decoration: underline dotted var(--line2); text-unde
   .ws .parts { margin-bottom: 6px; }
   .ws .parts .blank, .ws p.lines .blank, .ws p.tail-line > .blank:last-child { height: 2em; }
   .ws .who { margin-bottom: 10px; }
+  /* the phase sheets carry 5-6 items: a little less air than the other sheets */
+  .ws .sheet:not(.test) p.q { margin: 8px 0 4px; }
+  .ws .sheet:not(.test) :is(p, ul) { margin-bottom: 4px; }
+  .ws .sheet:not(.test) p.fill:not(.who) { line-height: 2.1; }
+  .ws .sheet:not(.test) .parts .blank, .ws .sheet:not(.test) p.lines .blank, .ws .sheet:not(.test) p.tail-line > .blank:last-child { height: 1.8em; }
+  .ws .sheet:not(.test) .parts .blank { height: 1.7em; }
+  .ws .sheet:not(.test) pre { margin: 0 0 4px; padding: 4px 10px; }
   /* scripts/make-pdf.mjs prints the student sheets and the answer key as separate files */
   body.only-sheets .ws .key, body.only-key .ws .sheet { display: none; }
 }
