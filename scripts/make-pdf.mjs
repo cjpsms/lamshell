@@ -23,6 +23,8 @@ catch { console.error('Playwright not found. Install it (npm i -g playwright) an
 const srv = spawn('python3', ['-c', `import sys; sys.path.insert(0, ${JSON.stringify(ROOT)}); import server
 from http.server import ThreadingHTTPServer
 ThreadingHTTPServer(("127.0.0.1", ${PORT}), server.Handler).serve_forever()`], { stdio: 'inherit' });
+let srvExit = null;   // set if python dies (port taken, import error), so the wait below can say so
+srv.on('exit', code => { srvExit = code; });
 
 const FOOTER = `<div style="width:100%;padding:0 16mm;font:8px sans-serif;color:#555;display:flex;justify-content:space-between">
   <span>LamShell</span><span><span class="pageNumber"></span> / <span class="totalPages"></span></span></div>`;
@@ -32,13 +34,18 @@ const JOBS = [
   { file: 'lamshell-worksheets-key.pdf', only: 'only-key', doc: 'worksheets.md' },
 ];
 
+let browser;
 try {
   mkdirSync(OUT, { recursive: true });
-  const browser = await chromium.launch();
+  browser = await chromium.launch();
   const page = await browser.newPage();
-  for (let i = 0; i < 50; i++) {   // wait for the server to come up
-    try { await page.goto(`http://127.0.0.1:${PORT}/guide`); break; } catch { await new Promise(r => setTimeout(r, 200)); }
+  let up = false;
+  for (let i = 0; i < 50 && srvExit === null; i++) {   // wait up to 10 s for the server to come up
+    try { await page.goto(`http://127.0.0.1:${PORT}/guide`); up = true; break; } catch { await new Promise(r => setTimeout(r, 200)); }
   }
+  if (!up) throw new Error(srvExit !== null
+    ? `the local server exited (code ${srvExit}) before serving; is port ${PORT} taken? run again for another port`
+    : `the local server did not answer on port ${PORT} within 10 s`);
   for (const job of JOBS) {
     await page.goto(`http://127.0.0.1:${PORT}/guide#${job.doc}`);
     await page.reload();
@@ -52,7 +59,7 @@ try {
     await page.emulateMedia({ media: 'screen' });
     console.log('wrote static/pdf/' + job.file);
   }
-  await browser.close();
 } finally {
+  await browser?.close();
   srv.kill();
 }
