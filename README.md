@@ -95,7 +95,7 @@ AI provider and key) and play data in `data/lamshell.db`; neither is in the repo
 | File | Purpose |
 |---|---|
 | `static/js/shell.js` | A bash simulator written from scratch (pipes, redirects, globs, quoting, sudo) over an in-memory filesystem; error text written to match GNU coreutils / bash |
-| `tests/gnu-errors.mjs` | Runs 94 error cases in the game and in real bash, compares the text (`deno run --allow-read --allow-write --allow-run tests/gnu-errors.mjs`) |
+| `tests/gnu-errors.mjs` | Runs 94 error cases in the game and in real bash, compares the text (`node tests/gnu-errors.mjs`). Where `ls` is the Rust uutils and GNU is installed as `gnuls` (Ubuntu 25.10+), it compares against GNU |
 | `static/js/levels.js` · `world.js` | The 44 levels, the starting machine, and what the story adds at each level |
 | `static/js/game.js` | Input handling per phase, stars, hints, the error decoder |
 | `static/js/quiz.js` · `piki.js` | Checkpoint quizzes · the Piki encyclopedia |

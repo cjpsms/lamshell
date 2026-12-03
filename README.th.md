@@ -85,7 +85,7 @@ Anthropic API (`pip install anthropic`), OpenAI, Google Gemini หรือ Open
 | ไฟล์ | หน้าที่ |
 |---|---|
 | `static/js/shell.js` | ตัวจำลอง bash ที่เขียนเอง (pipe, redirect, glob, quote, sudo) บนระบบไฟล์ในหน่วยความจำ ข้อความ error เขียนให้ตรงกับ GNU coreutils / bash |
-| `tests/gnu-errors.mjs` | สั่ง error 94 แบบทั้งในเกมและใน bash จริง แล้วเทียบข้อความ (`deno run --allow-read --allow-write --allow-run tests/gnu-errors.mjs`) |
+| `tests/gnu-errors.mjs` | สั่ง error 94 แบบทั้งในเกมและใน bash จริง แล้วเทียบข้อความ (`node tests/gnu-errors.mjs`) เครื่องที่ `ls` เป็น uutils ของ Rust และมี GNU ติดตั้งเป็น `gnuls` (Ubuntu 25.10 ขึ้นไป) จะเทียบกับ GNU ให้เอง |
 | `static/js/levels.js` · `world.js` | 44 ด่าน เครื่องเริ่มต้น และสิ่งที่เนื้อเรื่องเพิ่มเข้ามาในแต่ละด่าน |
 | `static/js/game.js` | การรับคำสั่งตามเฟส ดาว คำใบ้ ตัวถอดรหัส error |
 | `static/js/quiz.js` · `piki.js` | แบบทดสอบเช็กพอยต์ · สารานุกรม Piki |
