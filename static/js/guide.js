@@ -2,8 +2,11 @@
 // with no internet. Handles only the Markdown the guide uses: headings, paragraphs, lists, tables,
 // indented code, rules, bold, inline code and links. No dependency, so it works offline.
 
+import { PAGES } from './piki.js';
+
 const DOCS = [
   ['README.md', 'เริ่มที่นี่'],
+  ['command-card', 'การ์ดคำสั่ง'],
   ['guide.md', 'คู่มือครู'],
   ['curriculum-map.md', 'เทียบหลักสูตร'],
   ['lesson-plans.md', 'แผนการสอน'],
@@ -109,6 +112,32 @@ function render(md) {
   return html.join('');
 }
 
+// One printable page built from the game's own encyclopedia (piki.js), so it changes when the game does.
+function commandCard() {
+  // Piki pages often open with the mistake ("cd muisc", find without 2>/dev/null); the card wants the working form.
+  // Same test piki.js uses to colour error lines.
+  const isErr = out => (out || '').split('\n').some(l => /^(bash|ls|cd|cat|mkdir|cp|mv|rm|find|grep|wc|xargs|sudo): |^(Sorry|Failed|Usage|Try) /.test(l));
+  // First working example in page order: a terminal block with no error, or a table row that starts with the command.
+  const example = p => {
+    const blocks = (p.sections || []).flatMap(([, bs]) => bs);
+    for (const b of blocks) {
+      if (b.code && !isErr(b.out)) return b.code;
+      const cell = b.rows?.[0]?.[0];
+      if (cell && (cell === p.title || cell.startsWith(p.title + ' '))) return cell;
+    }
+    return blocks.find(b => b.code)?.code || '';
+  };
+  const text = s => inline(String(s).replace(/\[\[[^|\]]+\|([^\]]+)\]\]|\[\[([^\]]+)\]\]/g, '$1$2'));
+  return `<h1>การ์ดคำสั่ง</h1>
+    <p>สร้างจากหน้า Piki ในเกม (<code>static/js/piki.js</code>) ตัวอย่างใช้ไฟล์คนละชื่อกับในด่าน
+    เหมือนใน Piki นักเรียนจึงต้องปรับเอง ไม่ได้ลอกเฉลย พิมพ์แจกหรือติดข้างจอได้</p>
+    <p>อ่าน error: <code>ชื่อโปรแกรมที่บ่น : สิ่งที่มันบ่นถึง : เหตุผล</code></p>
+    <div class="tbl"><table class="card"><thead><tr><th>คำสั่ง / เรื่อง</th><th>ทำอะไร</th><th>ตัวอย่าง</th><th>พบครั้งแรก</th></tr></thead><tbody>` +
+    PAGES.map(p => `<tr><td><strong>${esc(p.title)}</strong></td><td>${text(p.short)}</td>` +
+      `<td>${example(p) ? `<code>${esc(example(p))}</code>` : ''}</td><td>ด่าน ${esc(p.at)}</td></tr>`).join('') +
+    '</tbody></table></div>';
+}
+
 function slug(t) { return t.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, ''); }
 
 nav.innerHTML = DOCS.map(([f, t]) => `<a href="#${f}">${t}</a>`).join('');
@@ -120,9 +149,12 @@ async function show() {
   view.setAttribute('aria-busy', 'true');
   view.innerHTML = '<p class="muted">กำลังโหลด…</p>';
   try {
-    const r = await fetch('teacher-docs/' + doc[0]);
-    if (!r.ok) throw new Error(r.status);
-    view.innerHTML = render(await r.text());
+    if (doc[0] === 'command-card') view.innerHTML = commandCard();
+    else {
+      const r = await fetch('teacher-docs/' + doc[0]);
+      if (!r.ok) throw new Error(r.status);
+      view.innerHTML = render(await r.text());
+    }
     for (const h of view.querySelectorAll('h1, h2, h3')) h.id = slug(h.textContent);
     document.title = `${doc[1]} · ล่ามเชลล์ คู่มือครู`;
     const target = frag && document.getElementById(slug(frag));

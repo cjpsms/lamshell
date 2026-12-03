@@ -219,4 +219,7 @@ h2[title], th[title] { text-decoration: underline dotted var(--line2); text-unde
   .doc { max-width: none; font-size: 11pt; }
   .doc hr { border: 0; margin: 0; break-after: page; }
   .doc a { color: #000; }
+  /* the command card is meant to fit on one sheet */
+  .doc table.card { font-size: 9pt; }
+  .doc .card th, .doc .card td { padding: 3px 6px; }
 }
