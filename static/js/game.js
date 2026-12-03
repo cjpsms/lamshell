@@ -1305,7 +1305,7 @@ function renderSteps() {
   const g = gNow();
   // Optional steps (good habits like "look before you delete") are marked as recommended, never as missing.
   el.innerHTML = L.lv.steps.map(([t, done, o]) =>
-    `<li class="${done(g) ? 'ok' : o?.optional ? 'opt' : ''}">${esc(typeof t === 'function' ? t(g) : t)}${o?.optional ? ' <small>(แนะนำ)</small>' : ''}</li>`).join('');
+    `<li class="${done(g) ? 'ok' : o?.optional ? 'opt' : ''}">${done(g) ? '<span class="sr-only">ทำแล้ว: </span>' : ''}${esc(typeof t === 'function' ? t(g) : t)}${o?.optional ? ' <small>(แนะนำ)</small>' : ''}</li>`).join('');
 }
 
 function renderSide() {

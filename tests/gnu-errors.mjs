@@ -1,7 +1,10 @@
 // Compares the simulator's error text with real bash + GNU coreutils/findutils on this machine.
-// Run from the repo root:  deno run --allow-read --allow-write --allow-run tests/gnu-errors.mjs
+// Run from the repo root:  node tests/gnu-errors.mjs
+//   (uses only node: built-ins, so Deno should also run it; not tested with Deno)
 // Each case runs twice: in shell.js on a virtual home, and in `bash -c` (LC_ALL=C) on a real temp folder with the
 // same files. stderr must match line for line (bash's "-c: line 1:" prefix and its echo of the line are dropped).
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { Shell } from '../static/js/shell.js';
 import { baseFS, HOME } from '../static/js/vfs.js';
 
@@ -35,10 +38,16 @@ const CASES = [
   'lss', 'LS', 'ls-la',
 ];
 
+// Ubuntu 25.10+ ships the Rust uutils as ls/cat/mkdir... and GNU coreutils only as gnuls/gnucat/gnumkdir.
+// The game copies GNU's wording, so put GNU first on PATH under the plain names when that is the case.
+const gnuShim = mkdtempSync('/var/tmp/lamshell-gnubin-');
+for (const n of ['ls', 'cat', 'mkdir', 'cp', 'mv', 'rm', 'rmdir', 'touch', 'head', 'tail', 'sort', 'wc', 'echo'])
+  if (existsSync(`/usr/bin/gnu${n}`)) symlinkSync(`/usr/bin/gnu${n}`, `${gnuShim}/${n}`);
+const PATH = `${gnuShim}:/usr/bin:/bin`;
+
 function realRun(dir, cmd) {
-  const p = new Deno.Command('bash', { args: ['-c', cmd], cwd: dir, env: { LC_ALL: 'C', PATH: '/usr/bin:/bin' }, stdout: 'null', stderr: 'piped', stdin: 'null' });
-  const out = p.outputSync();
-  return new TextDecoder().decode(out.stderr).split('\n').filter(Boolean)
+  const out = spawnSync('bash', ['-c', cmd], { cwd: dir, env: { LC_ALL: 'C', PATH }, stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8' });
+  return out.stderr.split('\n').filter(Boolean)
     .filter(l => !/^(\/usr)?(\/bin\/)?bash: (-c: )?line \d+: `/.test(l))
     .map(l => l.replace(/^(\/usr)?(\/bin\/)?bash: (-c: )?line \d+: /, 'bash: '));
 }
@@ -60,21 +69,22 @@ async function simRun(cmd) {
   return err.split('\n').filter(Boolean).map(l => l.replace(/\x1b\[[0-9;]*m/g, ''));
 }
 
-const dir = Deno.makeTempDirSync({ dir: '/var/tmp', prefix: 'lamshell-gnu-' })   // same disk as /etc: mv there is a rename, like on the game's one-disk machine;
+const dir = mkdtempSync('/var/tmp/lamshell-gnu-')   // same disk as /etc: mv there is a rename, like on the game's one-disk machine;
 let same = 0;
 const diff = [];
 for (const cmd of CASES) {
-  Deno.removeSync(dir, { recursive: true }); Deno.mkdirSync(dir);
+  rmSync(dir, { recursive: true }); mkdirSync(dir);
   for (const [k, v] of Object.entries(FILES)) {
     const p = `${dir}/${k}`;
-    Deno.mkdirSync(p.slice(0, p.lastIndexOf('/')), { recursive: true });
-    if (v === null) Deno.mkdirSync(p, { recursive: true }); else Deno.writeTextFileSync(p, v + '\n');
+    mkdirSync(p.slice(0, p.lastIndexOf('/')), { recursive: true });
+    if (v === null) mkdirSync(p, { recursive: true }); else writeFileSync(p, v + '\n');
   }
   const real = realRun(dir, cmd), sim = await simRun(cmd);
   if (real.join('\n') === sim.join('\n')) same++;
   else diff.push({ cmd, real, sim });
 }
-Deno.removeSync(dir, { recursive: true });
+rmSync(dir, { recursive: true });
 for (const d of diff) console.log(`✗ ${d.cmd}\n    real: ${d.real.join(' ⏎ ') || '(nothing)'}\n    game: ${d.sim.join(' ⏎ ') || '(nothing)'}`);
-const ver = new TextDecoder().decode(new Deno.Command('bash', { args: ['-c', 'ls --version | head -1; bash --version | head -1; find --version | head -1'] }).outputSync().stdout).trim().split('\n').join(' / ');
+const ver = spawnSync('bash', ['-c', 'ls --version | head -1; bash --version | head -1; find --version | head -1'], { encoding: 'utf8', env: { PATH } }).stdout.trim().split('\n').join(' / ');
+rmSync(gnuShim, { recursive: true });
 console.log(`\n${same}/${CASES.length} error cases match real bash/coreutils (${ver})`);

@@ -11,7 +11,7 @@
   --c-yellow: #f9f1a5;
   --c-blue: #3b78ff;
   --c-cyan: #61d6d6;
-  --c-gray: #767676;
+  --c-gray: #8a8a8a;   /* Campbell's #767676 is 4.31:1 on the black and fails WCAG AA; #8a8a8a is 5.67:1 */
 
   /* side panel (plain for now) */
   --side: #171717;
@@ -51,6 +51,7 @@ button:disabled { cursor: not-allowed; }
 .muted { color: var(--muted); }
 .small { font-size: 12px; }
 .label { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 main { height: 100%; display: grid; grid-template-columns: 380px 1fr; }
 
@@ -232,12 +233,12 @@ aside { position: relative; }
 .inrow { display: flex; align-items: baseline; }
 #cmd { position: relative; flex: 1; background: transparent; border: none; outline: none; color: var(--wt-fg); font: inherit; caret-color: #ffffff; padding: 0; min-width: 0; }
 #cmd.busy { opacity: .4; }
-#cmd::placeholder { color: #6a6a6a; }
+#cmd::placeholder { color: var(--c-gray); }
 /* practice levels: what to type, kept on screen while typing (the placeholder disappears on the first key) */
 /* practice levels: the example sits in the input as grey text and stays while typing over it (like a shell's
    autosuggestion); the typed part covers it, the rest stays grey until the typing stops matching */
 .cmdbox { position: relative; flex: 1; min-width: 0; display: flex; }
-.ghost { position: absolute; inset: 0; white-space: pre; overflow: hidden; pointer-events: none; color: #6f6f6f; font: inherit; }
+.ghost { position: absolute; inset: 0; white-space: pre; overflow: hidden; pointer-events: none; color: var(--c-gray); font: inherit; }
 .ghost .typed { visibility: hidden; }
 
 .overlay { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; gap: 8px; font-size: 22px; text-align: center; padding: 20px; font-family: var(--sans); }

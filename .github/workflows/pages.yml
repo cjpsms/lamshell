@@ -26,6 +26,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # guide.html reads the teacher guide from teacher-docs/; server.py serves the same path from teacher/.
+      - run: mkdir -p static/teacher-docs && cp teacher/*.md static/teacher-docs/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: static

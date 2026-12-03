@@ -176,11 +176,92 @@ dialog p { margin: 0; white-space: pre-line; }
 ::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 4px; }
 h2[title], th[title] { text-decoration: underline dotted var(--line2); text-underline-offset: 3px; cursor: help; }
 
+/* ---- teacher guide (guide.html): long Thai text, so a reading width and a larger size than the tables ---- */
+.guide header .btn { margin-left: auto; }
+.doc { max-width: 78ch; font-size: 15px; line-height: 1.75; }
+.doc h1 { font-size: 22px; margin: 0 0 12px; }
+.doc h2 { font-size: 17px; margin: 30px 0 10px; }
+.doc h3 { font-size: 15px; margin: 22px 0 6px; }
+.doc p, .doc ul, .doc ol { margin: 0 0 12px; }
+.doc li { margin: 3px 0; }
+.doc li > ul, .doc li > ol { margin: 4px 0; }
+.doc hr { border: 0; border-top: 1px solid var(--line2); margin: 28px 0; }
+.doc pre { background: var(--panel); border: 1px solid var(--line); padding: 8px 12px; overflow-x: auto; margin: 0 0 12px; }
+.doc code { background: var(--panel); padding: 0 3px; border-radius: 3px; }
+.doc pre code { background: none; padding: 0; }
+.doc .tbl { margin: 0 0 14px; }
+.doc table { font-size: 14px; }
+.doc th, .doc td { white-space: normal; position: static; }
+.doc a { text-decoration: underline; text-underline-offset: 2px; }
+.doc a.btn { text-decoration: none; display: inline-block; margin: 0 6px 6px 0; }
+.doc .blank { display: inline-block; width: calc(var(--n) * .55em); max-width: 100%; height: 1.3em; border-bottom: 1px solid var(--text); vertical-align: -.35em; }
+
+/* ---- worksheets as handouts (guide.js sheetify). On paper they are photocopied, so black on white only:
+   hierarchy comes from size, weight and rules, and the one accent (the band) still reads in grey. ---- */
+.ws section { padding-top: 6px; }
+.ws section + section { border-top: 1px solid var(--line2); margin-top: 28px; padding-top: 22px; }
+.ws .band { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); border-bottom: 1px solid var(--line2); padding-bottom: 4px; margin-bottom: 14px; }
+.ws .band span:first-child { color: var(--accent); font-weight: 600; }
+.ws .sheet h2 { font-size: 20px; border: 0; margin: 0 0 6px; padding: 0; }
+.ws .who { margin: 0 0 18px; line-height: 2.4; }
+.ws .who .blank { margin-right: 10px; }
+.ws p.q { margin: 22px 0 6px; }
+.ws p.q strong:first-child { display: inline-block; min-width: 3.2em; padding: 0 8px; margin-right: 8px; border: 1.5px solid var(--text); border-radius: 3px; text-align: center; }
+.ws pre { font-size: 14px; }
+.ws p.fill { line-height: 2.6; }
+.ws p.lines .blank { display: block; width: 100%; height: 2.2em; }
+.ws .parts { display: grid; grid-template-columns: max-content 1fr; column-gap: 10px; align-items: end; margin: 4px 0 12px; }
+.ws .parts .blank { width: auto; height: 2.3em; }
+.ws .parts > span:not(.blank) { line-height: 1; margin-bottom: -1px; }   /* sit on the line, not above it */
+.ws p.tail { display: flex; align-items: flex-end; gap: 8px; }
+.ws p.tail .blank { flex: 1; width: auto; }
+.ws p.tail-line > .blank:last-child { display: block; width: 100%; height: 2.2em; }
+.ws .key h1 { font-size: 18px; padding: 6px 10px; border: 2px solid var(--text); display: inline-block; }
+
+/* Paper is white whatever theme the screen uses, so put the light colours back (this block comes after the dark one). */
 @media print {
-  body { background: #fff; color: #000; }
-  header, nav, #csv, button { display: none !important; }
-  main, .main { overflow: visible !important; height: auto !important; }
-  table { font-size: 11pt; }
-  th, td { border: 1px solid #999; }
-  tr { break-inside: avoid; }
+  :root {
+    --bg: #ffffff; --panel: #f2f2f2; --hover: #ffffff; --line: #999999; --line2: #777777;
+    --text: #000000; --muted: #444444; --accent: #0b62c4; --accent-fg: #ffffff;
+    --red: #b3261e; --red-bg: #ffffff; --amber: #8a5a00; --amber-bg: #ffffff; --green: #1f7a33; --green-bg: #ffffff;
+    --star: #8a5a00;
+    color-scheme: light;
+  }
+  body { background: #fff; color: #000; font-size: 11pt; }
+  header, nav, #csv, button, .back { display: none !important; }
+  .body { display: block; min-height: 0; }
+  main { max-width: none; padding: 0; }
+  /* Wide tables wrap onto the page instead of scrolling sideways, which paper cannot do. */
+  .tbl { overflow: visible; }
+  table { font-size: 10pt; }
+  th, td { border: 1px solid #999; white-space: normal; }
+  th, .grid .sticky { position: static; }
+  thead { display: table-header-group; }
+  tr, .seat, .attempt { break-inside: avoid; }
+  .seat.off { opacity: 1; }
+  /* Guide sections are split by a rule: start each on a new sheet so one worksheet is one page. */
+  .doc { max-width: none; font-size: 11pt; }
+  .doc hr { border: 0; margin: 0; break-after: page; }
+  .doc a { color: #000; }
+  /* the command card is meant to fit on one sheet */
+  .doc table.card { font-size: 9pt; }
+  .doc .card th, .doc .card td { padding: 3px 6px; }
+  /* worksheets: one A4 handout per section; the how-to-print intro and download links stay on screen */
+  @page { size: A4; margin: 14mm 16mm 16mm; }
+  .ws .dl, .ws .intro { display: none; }
+  .ws section, .ws section + section { border: 0; margin: 0; padding: 0; break-after: page; }
+  .ws section:last-child { break-after: auto; }
+  .ws .band { font-size: 9pt; color: #333; border-bottom-color: #000; }
+  .ws .sheet h2 { font-size: 18pt; }
+  .ws pre { font-size: 11.5pt; background: #f2f2f2; border-color: #555; break-inside: avoid; }
+  .ws .blank { border-bottom-color: #000; }
+  .ws p.q, .ws pre { break-after: avoid; }
+  /* tighter on paper so every sheet, phase 4 included, fits one A4 page */
+  .ws p.q { margin-top: 14px; }
+  .ws pre { margin-bottom: 6px; padding: 6px 10px; }
+  .ws .parts { margin-bottom: 6px; }
+  .ws .parts .blank, .ws p.lines .blank, .ws p.tail-line > .blank:last-child { height: 2em; }
+  .ws .who { margin-bottom: 10px; }
+  /* scripts/make-pdf.mjs prints the student sheets and the answer key as separate files */
+  body.only-sheets .ws .key, body.only-key .ws .sheet { display: none; }
 }

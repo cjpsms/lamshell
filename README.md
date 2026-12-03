@@ -1,6 +1,6 @@
 # LamShell (ล่ามเชลล์)
 
-[ภาษาไทย](README.th.md) · **Play online: https://cjpsms.github.io/lamshell/** (dictionary mode, nothing saved)
+[ภาษาไทย](README.th.md) · **Play online: https://cjpsms.github.io/lamshell/** (dictionary mode, nothing saved on a server: progress stays in this browser)
 
 **A browser game that teaches Thai high-school students the Linux terminal.** Players start by typing messy Thai,
 and the help fades out phase by phase until they type real commands and read errors on their own. Everything runs
@@ -64,7 +64,8 @@ is split into *who complains / about what / why* with a Thai explanation that fa
   the interpreter could not translate, per-question quiz results, and a CSV export.
 - **Teacher guide** (Thai) in [teacher/](teacher/README.md): how to run it in class, lesson plans per phase, paper
   worksheets and exit tickets, a rubric, classroom flow, accessibility notes, privacy notes, and how the game
-  relates to the IPST computing textbooks.
+  relates to the IPST computing textbooks. To read or print it in the browser, open `/guide` on the local server
+  (works with no internet; the teacher dashboard links to it) or https://cjpsms.github.io/lamshell/guide.html.
 - **Research metrics**: repeated-error rate, reliance on the translator, decoder use, and look-before-delete rate,
   to measure whether starting in the mother tongue and fading it out really improves exact syntax and error reading.
 
@@ -94,7 +95,7 @@ AI provider and key) and play data in `data/lamshell.db`; neither is in the repo
 | File | Purpose |
 |---|---|
 | `static/js/shell.js` | A bash simulator written from scratch (pipes, redirects, globs, quoting, sudo) over an in-memory filesystem; error text written to match GNU coreutils / bash |
-| `tests/gnu-errors.mjs` | Runs 94 error cases in the game and in real bash, compares the text (`deno run --allow-read --allow-write --allow-run tests/gnu-errors.mjs`) |
+| `tests/gnu-errors.mjs` | Runs 94 error cases in the game and in real bash, compares the text (`node tests/gnu-errors.mjs`). Where `ls` is the Rust uutils and GNU is installed as `gnuls` (Ubuntu 25.10+), it compares against GNU |
 | `static/js/levels.js` · `world.js` | The 44 levels, the starting machine, and what the story adds at each level |
 | `static/js/game.js` | Input handling per phase, stars, hints, the error decoder |
 | `static/js/quiz.js` · `piki.js` | Checkpoint quizzes · the Piki encyclopedia |
