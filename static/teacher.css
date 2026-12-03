@@ -193,6 +193,30 @@ h2[title], th[title] { text-decoration: underline dotted var(--line2); text-unde
 .doc table { font-size: 14px; }
 .doc th, .doc td { white-space: normal; position: static; }
 .doc a { text-decoration: underline; text-underline-offset: 2px; }
+.doc a.btn { text-decoration: none; display: inline-block; margin: 0 6px 6px 0; }
+.doc .blank { display: inline-block; width: calc(var(--n) * .55em); max-width: 100%; height: 1.3em; border-bottom: 1px solid var(--text); vertical-align: -.35em; }
+
+/* ---- worksheets as handouts (guide.js sheetify). On paper they are photocopied, so black on white only:
+   hierarchy comes from size, weight and rules, and the one accent (the band) still reads in grey. ---- */
+.ws section { padding-top: 6px; }
+.ws section + section { border-top: 1px solid var(--line2); margin-top: 28px; padding-top: 22px; }
+.ws .band { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); border-bottom: 1px solid var(--line2); padding-bottom: 4px; margin-bottom: 14px; }
+.ws .band span:first-child { color: var(--accent); font-weight: 600; }
+.ws .sheet h2 { font-size: 20px; border: 0; margin: 0 0 6px; padding: 0; }
+.ws .who { margin: 0 0 18px; line-height: 2.4; }
+.ws .who .blank { margin-right: 10px; }
+.ws p.q { margin: 22px 0 6px; }
+.ws p.q strong:first-child { display: inline-block; min-width: 3.2em; padding: 0 8px; margin-right: 8px; border: 1.5px solid var(--text); border-radius: 3px; text-align: center; }
+.ws pre { font-size: 14px; }
+.ws p.fill { line-height: 2.6; }
+.ws p.lines .blank { display: block; width: 100%; height: 2.2em; }
+.ws .parts { display: grid; grid-template-columns: max-content 1fr; column-gap: 10px; align-items: end; margin: 4px 0 12px; }
+.ws .parts .blank { width: auto; height: 2.3em; }
+.ws .parts > span:not(.blank) { line-height: 1; margin-bottom: -1px; }   /* sit on the line, not above it */
+.ws p.tail { display: flex; align-items: flex-end; gap: 8px; }
+.ws p.tail .blank { flex: 1; width: auto; }
+.ws p.tail-line > .blank:last-child { display: block; width: 100%; height: 2.2em; }
+.ws .key h1 { font-size: 18px; padding: 6px 10px; border: 2px solid var(--text); display: inline-block; }
 
 /* Paper is white whatever theme the screen uses, so put the light colours back (this block comes after the dark one). */
 @media print {
@@ -222,4 +246,22 @@ h2[title], th[title] { text-decoration: underline dotted var(--line2); text-unde
   /* the command card is meant to fit on one sheet */
   .doc table.card { font-size: 9pt; }
   .doc .card th, .doc .card td { padding: 3px 6px; }
+  /* worksheets: one A4 handout per section; the how-to-print intro and download links stay on screen */
+  @page { size: A4; margin: 14mm 16mm 16mm; }
+  .ws .dl, .ws .intro { display: none; }
+  .ws section, .ws section + section { border: 0; margin: 0; padding: 0; break-after: page; }
+  .ws section:last-child { break-after: auto; }
+  .ws .band { font-size: 9pt; color: #333; border-bottom-color: #000; }
+  .ws .sheet h2 { font-size: 18pt; }
+  .ws pre { font-size: 11.5pt; background: #f2f2f2; border-color: #555; break-inside: avoid; }
+  .ws .blank { border-bottom-color: #000; }
+  .ws p.q, .ws pre { break-after: avoid; }
+  /* tighter on paper so every sheet, phase 4 included, fits one A4 page */
+  .ws p.q { margin-top: 14px; }
+  .ws pre { margin-bottom: 6px; padding: 6px 10px; }
+  .ws .parts { margin-bottom: 6px; }
+  .ws .parts .blank, .ws p.lines .blank, .ws p.tail-line > .blank:last-child { height: 2em; }
+  .ws .who { margin-bottom: 10px; }
+  /* scripts/make-pdf.mjs prints the student sheets and the answer key as separate files */
+  body.only-sheets .ws .key, body.only-key .ws .sheet { display: none; }
 }

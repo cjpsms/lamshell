@@ -17,6 +17,10 @@ const DOCS = [
   ['accessibility.md', 'การเข้าถึง'],
 ];
 const REPO = 'https://github.com/cjpsms/lamshell/blob/main/';
+// Ready-made PDFs (made by scripts/make-pdf.mjs from this same page), offered as downloads on that doc.
+const PDFS = {
+  'worksheets.md': [['lamshell-worksheets.pdf', 'ดาวน์โหลดใบงาน (PDF)'], ['lamshell-worksheets-key.pdf', 'ดาวน์โหลดเฉลย (PDF)']],
+};
 const nav = document.getElementById('docs');
 const view = document.getElementById('doc');
 
@@ -40,6 +44,8 @@ function inline(text) {
   });
   s = s.replace(/(^|[\s(])(https?:\/\/[^\s)<]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
   s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  // ____ in the worksheets is space to write in: draw it as a line about as long as the underscores were.
+  s = s.replace(/_{4,}/g, m => `<span class="blank" style="--n:${m.length}"></span>`);
   return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[i])}</code>`);
 }
 
@@ -138,6 +144,66 @@ function commandCard() {
     '</tbody></table></div>';
 }
 
+// Worksheets: one sheet per "## ใบงาน..." section, each with the same top band and name row, so a printout
+// (or the downloadable PDF) looks like a handout. The teacher-only intro and the answer key are marked so
+// they can be printed apart.
+function sheetify(root) {
+  const nodes = [...root.childNodes];
+  root.textContent = '';
+  let part = document.createElement('section');
+  part.className = 'intro';
+  for (const n of nodes) {
+    if (n.nodeName === 'HR') { root.append(part); part = document.createElement('section'); continue; }
+    part.append(n);
+  }
+  root.append(part);
+  for (const s of root.querySelectorAll('section')) {
+    const h = s.querySelector('h1, h2');
+    if (!h || s.classList.contains('intro')) continue;
+    if (h.tagName === 'H1') { s.className = 'key'; continue; }
+    s.className = 'sheet';
+    const band = document.createElement('div');
+    band.className = 'band';
+    band.innerHTML = '<span>ล่ามเชลล์ · ใบงานอ่าน error</span><span>อ่านให้ครบ 3 ส่วน: ใครบ่น / เรื่องอะไร / เพราะอะไร</span>';
+    s.prepend(band);
+    const old = h.nextElementSibling;
+    if (old?.tagName === 'P' && old.textContent.startsWith('ชื่อ')) old.remove();
+    h.insertAdjacentHTML('afterend', '<p class="who">ชื่อ <span class="blank" style="--n:30"></span> ห้อง <span class="blank" style="--n:8"></span> เลขที่ <span class="blank" style="--n:6"></span></p>');
+    for (const p of s.querySelectorAll('p')) {
+      const first = p.firstElementChild;
+      if (first?.tagName === 'STRONG' && /^ข้อ \d+$/.test(first.textContent) && p.firstChild === first) p.classList.add('q');
+      if (p.querySelector('.blank') && !p.textContent.trim()) {
+        p.classList.add('lines');   // a whole answer: give two lines to write on
+        p.append(p.querySelector('.blank').cloneNode());
+      }
+      else if (p.querySelector('.blank')) p.classList.add('fill');
+    }
+    // "ใครบ่น: ___ เรื่องอะไร: ___ เพราะอะไร: ___" -> one row per part, each line running to the margin,
+    // because handwriting needs more room than the underscores suggest.
+    for (const p of s.querySelectorAll('p.fill')) {
+      const parts = [];
+      let label = '';
+      for (const n of p.childNodes) {
+        if (n.nodeType === 3) label += n.textContent;
+        else if (n.classList?.contains('blank')) { parts.push(label.trim()); label = ''; }
+        else { parts.length = 0; break; }
+      }
+      if (parts.length < 2 || label.trim() || !parts.every(t => t.endsWith(':'))) continue;
+      const grid = document.createElement('div');
+      grid.className = 'parts';
+      grid.innerHTML = parts.map(t => `<span>${esc(t)}</span><span class="blank"></span>`).join('');
+      p.replaceWith(grid);
+    }
+    // A short prompt that ends in one blank ("คำสั่งที่น่าจะตั้งใจพิมพ์คือ ___"): run the line to the margin.
+    // A long one ends in a full line below the question instead of a stub at the end of the wrap.
+    for (const p of s.querySelectorAll('p.fill:not(.who)')) {
+      if (!p.lastChild?.classList?.contains('blank')) continue;
+      if (p.querySelectorAll('.blank').length === 1 && p.textContent.length < 60) p.classList.add('tail');
+      else p.classList.add('tail-line');
+    }
+  }
+}
+
 function slug(t) { return t.trim().toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, ''); }
 
 nav.innerHTML = DOCS.map(([f, t]) => `<a href="#${f}">${t}</a>`).join('');
@@ -154,6 +220,13 @@ async function show() {
       const r = await fetch('teacher-docs/' + doc[0]);
       if (!r.ok) throw new Error(r.status);
       view.innerHTML = render(await r.text());
+    }
+    view.className = 'doc';
+    if (PDFS[doc[0]]) {
+      view.classList.add('ws');
+      sheetify(view);
+      view.insertAdjacentHTML('afterbegin', `<p class="dl">${PDFS[doc[0]].map(([f, t], i) =>
+        `<a class="btn${i ? '' : ' primary'}" href="pdf/${f}" download>${t}</a>`).join(' ')}</p>`);
     }
     for (const h of view.querySelectorAll('h1, h2, h3')) h.id = slug(h.textContent);
     document.title = `${doc[1]} · ล่ามเชลล์ คู่มือครู`;
