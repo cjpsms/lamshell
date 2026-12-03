@@ -62,6 +62,9 @@ is split into *who complains / about what / why* with a Thai explanation that fa
 - **Teacher dashboard** at `/teacher`: per-student progress (anyone stuck on one level for over 5 minutes is
   flagged), stars per level, a log of everything typed, slowest levels, the class's most common errors, Thai phrases
   the interpreter could not translate, per-question quiz results, and a CSV export.
+- **Teacher guide** (Thai) in [teacher/](teacher/README.md): how to run it in class, lesson plans per phase, paper
+  worksheets and exit tickets, a rubric, classroom flow, accessibility notes, privacy notes, and how the game
+  relates to the IPST computing textbooks.
 - **Research metrics**: repeated-error rate, reliance on the translator, decoder use, and look-before-delete rate,
   to measure whether starting in the mother tongue and fading it out really improves exact syntax and error reading.
 
