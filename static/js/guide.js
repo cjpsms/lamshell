@@ -177,10 +177,14 @@ function sheetify(root) {
     const band = document.createElement('div');
     band.className = 'band';
     // Sheets with error text to read get the 3-part reminder; the bridge sheet (reading commands) does not.
-    band.innerHTML = s.querySelector('pre')
+    // The pre/post test gets a plain band: a reading reminder there would give answers away.
+    band.innerHTML = h.textContent.startsWith('แบบทดสอบ')
+      ? '<span>ล่ามเชลล์ · แบบทดสอบ</span><span>ก่อนเรียน / หลังเรียน</span>'
+      : s.querySelector('pre')
       ? '<span>ล่ามเชลล์ · ใบงานอ่าน error</span><span>อ่านให้ครบ 3 ส่วน: ใครบ่น / เรื่องอะไร / เพราะอะไร</span>'
       : '<span>ล่ามเชลล์ · ใบงานอ่านคำสั่ง</span><span>ข้อมูลไหลจากซ้ายไปขวา</span>';
     s.prepend(band);
+    if (h.textContent.startsWith('แบบทดสอบ')) s.classList.add('test');   // choices side by side: one A4 page
     const old = h.nextElementSibling;
     if (old?.tagName === 'P' && old.textContent.startsWith('ชื่อ')) old.remove();
     h.insertAdjacentHTML('afterend', '<p class="who">ชื่อ <span class="blank" style="--n:30"></span> ห้อง <span class="blank" style="--n:8"></span> เลขที่ <span class="blank" style="--n:6"></span></p>');

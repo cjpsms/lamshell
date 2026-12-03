@@ -63,7 +63,7 @@ is split into *who complains / about what / why* with a Thai explanation that fa
   flagged), stars per level, a log of everything typed, slowest levels, the class's most common errors, Thai phrases
   the interpreter could not translate, per-question quiz results, and a CSV export.
 - **Teacher guide** (Thai) in [teacher/](teacher/README.md): how to run it in class, lesson plans per phase, paper
-  worksheets and exit tickets, a rubric, classroom flow, accessibility notes, privacy notes, and how the game
+  worksheets and exit tickets, a [pre/post test sheet](teacher/worksheets.md), a rubric, classroom flow, accessibility notes, privacy notes, and how the game
   relates to the IPST computing textbooks. To read or print it in the browser, open `/guide` on the local server
   (works with no internet; the teacher dashboard links to it) or https://cjpsms.github.io/lamshell/guide.html.
 - **Research metrics**: repeated-error rate, reliance on the translator, decoder use, and look-before-delete rate,
