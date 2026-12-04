@@ -281,10 +281,16 @@ aside { position: relative; }
 @keyframes csin { from { opacity: 0; } }
 .cs canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .cs-bg { position: absolute; inset: 0; transition: background 1s ease; }
-.cs-bg.bg-future { background: radial-gradient(ellipse at 50% 40%, #173a5e 0%, #0a1629 55%, #04070d 100%); }
-.cs-bg.bg-alert { background: radial-gradient(ellipse at 50% 40%, #4a1020 0%, #1f0610 60%, #070205 100%); }
-.cs-bg.bg-dark { background: radial-gradient(ellipse at 50% 45%, #1a1f33 0%, #07090f 70%); }
-.cs-bg.bg-dawn { background: radial-gradient(ellipse at 50% 30%, #ffd9a0 0%, #f39a7b 35%, #6b4d8a 75%, #2a2140 100%); }
+.cs-bg.bg-future, .cs-bg.bg-server { background: radial-gradient(ellipse at 50% 70%, #1a283d 0%, #0b1322 55%, #060b14 100%); }
+.cs-bg.bg-alert { background: radial-gradient(ellipse at 50% 70%, #3a1219 0%, #1a0609 60%, #0b0305 100%); }
+.cs-bg.bg-morning { background: radial-gradient(ellipse at 50% 70%, #5e6b78 0%, #2f3842 60%, #1c232b 100%); }
+.cs-bg.bg-day { background: radial-gradient(ellipse at 50% 70%, #6c5f4e 0%, #3a3127 60%, #221c15 100%); }
+.cs-bg.bg-dusk { background: radial-gradient(ellipse at 50% 70%, #4a3540 0%, #2a1c25 60%, #1a1018 100%); }
+.cs-bg.bg-night { background: radial-gradient(ellipse at 50% 70%, #151c2e 0%, #0a0e18 60%, #05070d 100%); }
+.cs-bg.bg-dark { background: radial-gradient(ellipse at 50% 70%, #121626 0%, #090b14 60%, #05060b 100%); }
+.cs-bg.bg-dawn { background: radial-gradient(ellipse at 50% 70%, #8d6a5f 0%, #4a3538 60%, #2a1e24 100%); }
+/* darker corners pull the eye to the middle of the stage, like a lens does */
+.cs-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 75% 70% at 50% 45%, transparent 55%, rgba(0, 0, 0, .42) 100%); }
 
 .cs-fx { position: absolute; inset: 0; pointer-events: none; }
 .cs-fx.fx-glitch { animation: glitch .7s steps(2) 1; }

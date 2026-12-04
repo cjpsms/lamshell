@@ -45,7 +45,9 @@ is split into *who complains / about what / why* with a Thai explanation that fa
 
 - **44 levels with a story.** น้องล่าม lives in the school server and turns Thai into commands, until the pile of her
   guesses wakes up as the virus มั่วซั่ว. The player drives the virus out, helps ครูสมใจ (the teacher), and finally rescues น้องล่าม. 3D
-  cutscenes and voice acting for every main line.
+  cutscenes and voice acting for every main line. Characters stand on a floor and cast shadows, the light follows the
+  story's time of day, and they breathe, look at whoever is speaking and shape their mouths to the words. Graphics
+  quality steps down by itself on slow machines (force it with `?gfx=low`, `mid` or `high` on the URL).
 - **One machine for the whole game.** Everything the player does carries over to the next level. น้องล่าม's memory
   files are written from what the player really typed, and deleting her brain means GAME OVER, because on a real
   machine `rm` has no recycle bin.
@@ -96,6 +98,7 @@ AI provider and key) and play data in `data/lamshell.db`; neither is in the repo
 | `static/js/game.js` | Input handling per phase, stars, hints, the error decoder |
 | `static/js/quiz.js` · `piki.js` | Checkpoint quizzes · the Piki encyclopedia |
 | `static/js/stage.js` · `cutscene.js` | 3D characters (three.js + three-vrm) and story cutscenes |
+| `static/js/motion.js` · `scenery.js` · `gfx.js` | How characters move (springs, breathing, gaze, lip shapes, gestures), the lit backdrop, quality tiers |
 | `server.py` · `providers.py` | Stdlib-only Python server; sends translation requests to the chosen AI, with guards so it never adds `sudo`, adds extra steps, or changes the command the player chose |
 | `static/js/offline.js` | The built-in phrase dictionary used when no AI is available (the online version) |
 | `classroom.py` · `settings.py` | Student accounts, teacher dashboard and research data (SQLite) · terminal setup |

@@ -301,6 +301,14 @@ function aiReq(text) {
 }
 
 let loading = 0, building = false;
+// The light in the character box follows the story's clock: Monday-Tuesday mornings, Wednesday daytime, 18:40 in
+// front of the server room, the night before the exam, Thursday afternoon, the virus's quarantine, and the March
+// morning she wakes up (light names in scenery.js).
+function lightFor(lv) {
+  if (lv.id === '3-8') return 'dusk';
+  return { 1: 'morning', 2: 'morning', 3: 'day', 4: 'night', B: 'day', R: 'alert', 5: 'dawn' }[lv.phase] || 'morning';
+}
+
 async function loadLevel(idx, { replay = false, reset = false } = {}) {
   const lv = LEVELS[idx];
   quizOpen = false;
@@ -333,6 +341,7 @@ async function loadLevel(idx, { replay = false, reset = false } = {}) {
   if (lv.cutsceneBefore && !progress.seen[lv.cutsceneBefore] && !replay) await cutscene(lv.cutsceneBefore);
   if (L.lv !== lv) return;   // the player picked another level during the scene
   stage?.setAsleep(lamAsleep());
+  stage?.setMood?.(lightFor(lv));
   const first = LEVELS.findIndex(x => x.phase === lv.phase) === idx;
   sys(lv.place);
   if (!live) sys('(เล่นซ้ำ: เครื่องนี้จำลองตามเนื้อเรื่องตอนด่านนี้ ทำอะไรก็ไม่กระทบเครื่องจริงของเธอ)');

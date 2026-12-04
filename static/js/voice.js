@@ -35,6 +35,7 @@ export function playVoice(who, text) {
   if (!e || muted) return Promise.resolve(0);
   const a = new Audio(e.src);
   current = a;   // keep a reference: an unreferenced Audio can be collected mid-play
+  route(a);
   return new Promise(resolve => {
     const len = () => e.ms || (Number.isFinite(a.duration) ? a.duration * 1000 : 0);
     // Trust the 'playing' event, not play()'s promise: Chrome can reject that promise with an AbortError and
@@ -47,4 +48,30 @@ export function playVoice(who, text) {
 }
 export function stopVoice() {
   if (current) { current.pause(); current = null; }
+}
+
+// How loud the playing line is right now (0..1), so the mouth opens with the voice. Audio is only routed through the
+// analyser once the AudioContext is running (after the player's first click); before that the line plays straight
+// from the element and this returns null, and the mouth falls back to timing by the text.
+let ctx = null, analyser = null, buf = null, routed = null;
+function route(a) {
+  try {
+    if (!ctx) {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      buf = new Float32Array(analyser.fftSize);
+      analyser.connect(ctx.destination);
+    }
+    if (ctx.state !== 'running') { ctx.resume().catch(() => {}); return; }
+    ctx.createMediaElementSource(a).connect(analyser);
+    routed = a;
+  } catch { /* no Web Audio: the line still plays from the element */ }
+}
+export function voiceLevel() {
+  if (!routed || routed !== current || !analyser) return null;
+  analyser.getFloatTimeDomainData(buf);
+  let s = 0;
+  for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
+  return Math.min(1, Math.sqrt(s / buf.length) * 4.5);
 }

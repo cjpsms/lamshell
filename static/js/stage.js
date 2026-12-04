@@ -1,35 +1,36 @@
-// Character stage at the top of the side panel: whoever is speaking shows up here.
-// VRM characters (three-vrm) get idle breathing, blinking, a mood expression and a mouth that moves
-// for as long as the line "takes to say".
+// Character stage at the top of the side panel: whoever is speaking shows up here, head and shoulders.
+// Movement comes from motion.js (springs toward a pose plus breathing, weight shift, eyes on the player, blinks,
+// lip shapes from the line's text and loudness); the room around them from scenery.js, in the light of the story's
+// time of day (setMood).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
-import { playVoice, stopVoice } from './voice.js';
+import { playVoice, stopVoice, voiceLevel } from './voice.js';
+import { rigOf, BODY, noise } from './motion.js';
+import { Scenery, prepRenderer } from './scenery.js';
+import { FrameGuard, reducedMotion } from './gfx.js';
 
 const MODELS = {
   lam: 'models/lam.vrm', kru: 'models/kru.vrm', root: 'models/root.vrm', lung: 'models/lung.vrm', virus: 'models/virus.vrm',
   serv: 'models/serv.vrm',
 };
 const IMAGES = {};   // 2D fallback per character, if a model is ever missing
-const MOODS = ['happy', 'angry', 'sad', 'surprised', 'relaxed'];
-// Bones any animation may touch (stage idle or cutscenes); restPose() zeroes them.
-const FINGERS = ['right', 'left'].flatMap(s => ['Thumb', 'Index', 'Middle', 'Ring', 'Little'].flatMap(f => ['Metacarpal', 'Proximal', 'Intermediate', 'Distal'].map(j => s + f + j)));
-export const POSED = ['hips', 'spine', 'chest', 'neck', 'head', 'leftShoulder', 'rightShoulder', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm', 'leftHand', 'rightHand',
-  'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg'];
-export const IDLE_FACE = { lam: { happy: 0.45 } };   // expression weights while standing idle
+export const POSED = BODY;
+export const IDLE_FACE = { lam: { happy: 0.4 } };   // expression weights while standing idle
 
-let box, canvas, img, nameEl, renderer, scene, camera, clock;
+let box, canvas, img, nameEl, renderer, scene, camera, clock, scenery, guard;
 const cache = {};          // who -> Promise<VRM>
 let cur = null;            // VRM on screen
 let curWho = 'lam';
 let talkUntil = 0, mood = 'neutral';
-let nextBlink = 2, blinkT = -1;
 const queue = [];
 let playing = false;
 let lent = false;          // a cutscene has borrowed the models
-let asleep = false;        // story: น้องล่าม is knocked out (phase 4 until she wakes in 5-7)
+let asleep = false;        // story: น้องล่าม is asleep (phase 4 until she wakes)
 let act = null;            // a short wordless reaction playing: { kind, t0, dur }
 let tagEl = null;
+const shot = { pos: new THREE.Vector3(), aim: new THREE.Vector3() };   // the framed camera, before hand-held drift
+let push = 0;              // eased 0..1: the camera leans in a little while someone talks
 
 export function initStage(el) {
   box = el;
@@ -40,14 +41,12 @@ export function initStage(el) {
   tagEl.className = 'react-tag';
   el.appendChild(tagEl);
   renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  prepRenderer(renderer);
   scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(20, 1, 0.1, 20);
-  scene.add(new THREE.AmbientLight(0xffffff, 1.2));
-  const sun = new THREE.DirectionalLight(0xffffff, 2.4);
-  sun.position.set(0.6, 1.6, 2.2);
-  scene.add(sun);
+  camera = new THREE.PerspectiveCamera(22, 1, 0.1, 30);
+  scenery = new Scenery(renderer, scene, { bust: true });
+  box.style.background = scenery.fogColor;
+  guard = new FrameGuard();
   clock = new THREE.Clock();
   new ResizeObserver(resize).observe(el);
   resize();
@@ -57,6 +56,13 @@ export function initStage(el) {
   load('lam').then(v => { if (!cur) showVRM(v); }).catch(() => {}).finally(() => box.classList.remove('loading'));
   // Warm the cache one model at a time so the first line of each character doesn't wait on a 15-20MB download.
   Object.keys(MODELS).reduce((p, who) => p.then(() => load(who).catch(() => {})), Promise.resolve());
+}
+
+// The light of where the story is (see scenery.js MOODS); eases over about a second.
+export function setMood(name) {
+  if (!scenery) return;
+  scenery.setMood(name);
+  box.style.background = scenery.fogColor;
 }
 
 // Lines are queued so an intro with several speakers plays in order. Each line gets time to be "said",
@@ -98,9 +104,11 @@ async function play() {
     const voiced = await playVoice(who, text);   // voiced line: its real length decides how long we talk
     if (voiced) dur = voiced + 250;
     talkUntil = performance.now() + (voiced || dur);
+    if (cur) rigOf(cur).say(text, voiced || dur - 300, !!voiced);
     wasCut = false;
     await lineWait(dur);
     cutLine = null;
+    if (cur) rigOf(cur).hush();
     box.classList.remove('talking');
     if (queue.length && !wasCut) await wait(PAUSE);   // a cut line hands over at once
   }
@@ -127,25 +135,24 @@ export function load(who) {
   return cache[who];
 }
 
-// Exported models stand in a T-pose; drop the arms so the bust shot looks natural.
+// Standing at ease, at the origin, everything settled (models load in a T-pose).
 export function restPose(vrm) {
-  const b = n => vrm.humanoid.getNormalizedBoneNode(n);
-  for (const name of [...POSED, ...FINGERS]) { const n = b(name); if (n) n.rotation.set(0, 0, 0); }
   vrm.scene.position.set(0, 0, 0);
   vrm.scene.rotation.set(0, 0, 0);
-  b('leftUpperArm').rotation.z = -1.25;
-  b('rightUpperArm').rotation.z = 1.25;
-  b('leftLowerArm').rotation.z = -0.1;
-  b('rightLowerArm').rotation.z = 0.1;
+  const rig = rigOf(vrm);
+  rig.rest();
+  rig.snap();
+  rig.hush();
 }
 
 function showVRM(vrm) {
   if (lent) return;
   if (cur !== vrm) {
-    if (cur) scene.remove(cur.scene);
+    if (cur) { scene.remove(cur.scene); scenery.removeActor(cur); }
+    restPose(vrm);
     scene.add(vrm.scene);
+    scenery.addActor(vrm);
     cur = vrm;
-    MOODS.forEach(k => vrm.expressionManager.setValue(k, 0));
     vrm.update(0);
     vrm.scene.updateMatrixWorld(true);
     frame();
@@ -161,17 +168,18 @@ function showImage(who) {
 }
 
 // Head-and-shoulders framing: from the real top of the model (ears, hair, hats) down to the chest,
-// with the same headroom for every character.
-const HEADROOM = 0.06;   // metres of empty space above the tallest point
+// with the same headroom for every character. The camera sits a little to the right and above, looking slightly
+// down, like a person standing in front of them.
+const HEADROOM = 0.07;   // metres of empty space above the tallest point
 function frame() {
   if (!cur) return;
   const head = cur.humanoid.getRawBoneNode('head').getWorldPosition(new THREE.Vector3());
   const top = new THREE.Box3().setFromObject(cur.scene).max.y + HEADROOM;
-  const bottom = head.y - 0.32;
+  const bottom = head.y - 0.36;
   const mid = (top + bottom) / 2, half = (top - bottom) / 2;
   const dist = half / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  camera.position.set(head.x, mid, head.z + dist);
-  camera.lookAt(head.x, mid, head.z);
+  shot.pos.set(head.x + dist * 0.12, mid + 0.04, head.z + dist);
+  shot.aim.set(head.x, mid, head.z);
 }
 
 function resize() {
@@ -182,53 +190,45 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 
-const ease = (a, b, k) => a + (b - a) * k;
-
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
   if (!cur || canvas.hidden || lent) return;
-  const em = cur.expressionManager;
+  const rig = rigOf(cur);
   const talking = performance.now() < talkUntil;
   const sleeping = asleep && curWho === 'lam' && !talking;
 
-  // Talking: the line's mood. Standing idle: น้องล่าม smiles, everyone else goes neutral.
-  if (act && (talking || t - act.t0 > act.dur)) { act = null; restPose(cur); }
+  if (act && (talking || t - act.t0 > act.dur)) act = null;
   const actK = act ? (t - act.t0) / act.dur : 0;
-  const face = act && actK < 0.85 ? REACT[act.kind].face : null;
-  const idle = sleeping ? { relaxed: 0.35 } : !talking && IDLE_FACE[curWho];
-  for (const k of MOODS) {
-    const target = face ? face[k] || 0 : talking ? (k === mood ? 0.6 : 0) : idle && idle[k] || 0;
-    em.setValue(k, ease(em.getValue(k), target, face ? 0.2 : 0.06));
+  rig.rest();
+  cur.scene.position.y = 0;
+  // Talking: the line's mood. Standing idle: น้องล่าม smiles, everyone else stays neutral.
+  let face;
+  if (act && actK < 0.85) face = REACT[act.kind].face;
+  else if (sleeping) face = { relaxed: 0.35 };
+  else if (talking) face = mood !== 'neutral' ? { [mood]: 0.6 } : {};
+  else face = IDLE_FACE[curWho] || {};
+  if (sleeping) {   // head dropped forward, shoulders loose
+    rig.set('head', [0.4, 0, 0.14]); rig.set('neck', [0.12, 0, 0]); rig.set('chest', [0.07, 0, 0]);
+    rig.set('leftShoulder', [0, 0, -0.06]); rig.set('rightShoulder', [0, 0, 0.06]);
   }
-  const open = talking ? 0.25 + 0.5 * Math.abs(Math.sin(t * 13)) * (0.6 + 0.4 * Math.sin(t * 3.7)) : 0;
-  em.setValue('aa', ease(em.getValue('aa'), open, 0.45));
-  em.setValue('oh', ease(em.getValue('oh'), talking ? 0.25 * Math.max(0, Math.sin(t * 7.3)) : 0, 0.3));
-
-  if (sleeping) { em.setValue('blink', ease(em.getValue('blink'), 1, 0.1)); blinkT = -1; }
-  else if (t > nextBlink) { blinkT = 0; nextBlink = t + 2 + Math.random() * 3.5; }
-  if (blinkT >= 0) {
-    blinkT += dt;
-    em.setValue('blink', blinkT < 0.07 ? blinkT / 0.07 : Math.max(0, 1 - (blinkT - 0.07) / 0.09));
-    if (blinkT > 0.16) { blinkT = -1; em.setValue('blink', 0); }
-  }
-
-  const bone = n => cur.humanoid.getNormalizedBoneNode(n);
-  if (sleeping) {   // head drooped, slow breathing
-    bone('chest').rotation.x = 0.06 + Math.sin(t * 0.9) * 0.02;
-    bone('neck').rotation.y = ease(bone('neck').rotation.y, 0, 0.05);
-    bone('head').rotation.z = ease(bone('head').rotation.z, 0.14, 0.05);
-    bone('head').rotation.x = ease(bone('head').rotation.x, 0.38, 0.05);
-  } else {
-    bone('chest').rotation.x = Math.sin(t * 1.7) * 0.015;
-    bone('neck').rotation.y = Math.sin(t * 0.45) * 0.06;
-    bone('head').rotation.z = Math.sin(t * 0.7) * 0.03;
-    bone('head').rotation.x = talking ? Math.sin(t * 5) * 0.025 : ease(bone('head').rotation.x, 0, 0.1);
-  }
-  if (act) reactPose(bone, act.kind, actK, t);
+  if (act) reactPose(n => rig.bone(n), act.kind, actK, t);
+  else rig.speechHands(0.75);
+  rig.update(dt, {
+    look: camera.position, lookW: sleeping ? 0 : 1, glances: !act, breathe: sleeping ? 2 : 1, sway: 0.7, head: sleeping ? 0.3 : 1,
+    face, eyes: sleeping ? 1 : null, level: voiceLevel(), stiff: act ? 1.6 : 1,
+  });
   box.classList.toggle('asleep', sleeping);
-
   cur.update(dt);
+
+  // hand-held camera: a slow drift, and a slight lean in while someone is talking
+  push += ((talking ? 1 : 0) - push) * (1 - Math.exp(-1.5 * dt));
+  const hh = reducedMotion ? 0 : 1;
+  camera.position.copy(shot.pos).lerp(shot.aim, 0.04 * push * hh);
+  camera.position.x += noise(t * 0.25, 41) * 0.006 * hh; camera.position.y += noise(t * 0.21, 43) * 0.005 * hh;
+  camera.lookAt(shot.aim.x + noise(t * 0.19, 47) * 0.004 * hh, shot.aim.y + noise(t * 0.17, 53) * 0.003 * hh, shot.aim.z);
+  scenery.update(dt);
   renderer.render(scene, camera);
+  guard.frame(dt);
 }
 
 // Wordless reactions (wrong / tooBad / overstep / tooGood / offTask): a face, a body move and a stamped tag
@@ -343,7 +343,7 @@ function reactPose(bone, kind, k, t) {
 }
 
 // New level: drop lines still waiting from the previous one.
-export function clearQueue() { if (act && cur) restPose(cur); act = null; later = null; queue.length = 0; cutLine?.(); talkUntil = 0; stopVoice(); }
+export function clearQueue() { act = null; later = null; queue.length = 0; cutLine?.(); talkUntil = 0; stopVoice(); if (cur) rigOf(cur).hush(); }
 
 export function setAsleep(v) { asleep = !!v; }
 
@@ -351,11 +351,11 @@ export function setAsleep(v) { asleep = !!v; }
 export function lend() {
   clearQueue();
   lent = true;
-  if (cur) scene.remove(cur.scene);
+  if (cur) { scene.remove(cur.scene); scenery?.removeActor(cur); }
 }
 export function giveBack() {
   lent = false;
-  for (const p of Object.values(cache)) p.then(v => { restPose(v); MOODS.forEach(k => v.expressionManager.setValue(k, 0)); }).catch(() => {});
+  for (const p of Object.values(cache)) p.then(v => restPose(v)).catch(() => {});
   const v = cur;
   cur = null;
   (v ? Promise.resolve(v) : load(curWho)).then(showVRM).catch(() => {});
