@@ -694,5 +694,13 @@
  "96ad8cae": {
   "src": "voice/kru/96ad8cae.mp3",
   "ms": 4003
+ },
+ "26525307": {
+  "src": "voice/lung/26525307.mp3",
+  "ms": 10143
+ },
+ "12b09937": {
+  "src": "voice/lung/12b09937.mp3",
+  "ms": 5228
  }
 }
