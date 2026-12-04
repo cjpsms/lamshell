@@ -47,10 +47,6 @@
   "src": "voice/lam/325ebbe6.mp3",
   "ms": 5760
  },
- "8a578d3e": {
-  "src": "voice/virus/8a578d3e.mp3",
-  "ms": 2480
- },
  "99cd07a7": {
   "src": "voice/lam/99cd07a7.mp3",
   "ms": 4000
@@ -71,10 +67,6 @@
   "src": "voice/root/9e7f1ec4.mp3",
   "ms": 8640
  },
- "238fdb02": {
-  "src": "voice/virus/238fdb02.mp3",
-  "ms": 4480
- },
  "e375a137": {
   "src": "voice/lam/e375a137.mp3",
   "ms": 7920
@@ -82,14 +74,6 @@
  "ef4e2efa": {
   "src": "voice/lam/ef4e2efa.mp3",
   "ms": 10160
- },
- "f19ac71b": {
-  "src": "voice/virus/f19ac71b.mp3",
-  "ms": 3680
- },
- "1f3a7ddc": {
-  "src": "voice/virus/1f3a7ddc.mp3",
-  "ms": 4480
  },
  "a7fe857e": {
   "src": "voice/lam/a7fe857e.mp3",
@@ -147,10 +131,6 @@
   "src": "voice/lam/45ca8ddb.mp3",
   "ms": 14160
  },
- "8d021531": {
-  "src": "voice/virus/8d021531.mp3",
-  "ms": 3360
- },
  "780af57f": {
   "src": "voice/lam/780af57f.mp3",
   "ms": 9520
@@ -171,10 +151,6 @@
   "src": "voice/lam/240e07fd.mp3",
   "ms": 9280
  },
- "53826aab": {
-  "src": "voice/virus/53826aab.mp3",
-  "ms": 3760
- },
  "56aa7ce0": {
   "src": "voice/lam/56aa7ce0.mp3",
   "ms": 10160
@@ -182,10 +158,6 @@
  "dd1c3620": {
   "src": "voice/lam/dd1c3620.mp3",
   "ms": 4480
- },
- "1269b43d": {
-  "src": "voice/virus/1269b43d.mp3",
-  "ms": 2880
  },
  "b5000a26": {
   "src": "voice/lam/b5000a26.mp3",
@@ -219,10 +191,6 @@
   "src": "voice/lam/f173c8bd.mp3",
   "ms": 6160
  },
- "34f6a2aa": {
-  "src": "voice/virus/34f6a2aa.mp3",
-  "ms": 4720
- },
  "c6eedb7d": {
   "src": "voice/lam/c6eedb7d.mp3",
   "ms": 5280
@@ -251,10 +219,6 @@
   "src": "voice/lam/85e1fff5.mp3",
   "ms": 4240
  },
- "38f915ae": {
-  "src": "voice/virus/38f915ae.mp3",
-  "ms": 5120
- },
  "561f9b45": {
   "src": "voice/lam/561f9b45.mp3",
   "ms": 3760
@@ -279,10 +243,6 @@
   "src": "voice/root/49cb454a.mp3",
   "ms": 6960
  },
- "f8f334f5": {
-  "src": "voice/virus/f8f334f5.mp3",
-  "ms": 2400
- },
  "1a5bedaf": {
   "src": "voice/root/1a5bedaf.mp3",
   "ms": 8400
@@ -294,10 +254,6 @@
  "bf6e8af0": {
   "src": "voice/root/bf6e8af0.mp3",
   "ms": 10320
- },
- "dd4b5135": {
-  "src": "voice/virus/dd4b5135.mp3",
-  "ms": 3280
  },
  "a12f5615": {
   "src": "voice/root/a12f5615.mp3",
@@ -371,17 +327,9 @@
   "src": "voice/root/83a68a0f.mp3",
   "ms": 8240
  },
- "f7ca049b": {
-  "src": "voice/virus/f7ca049b.mp3",
-  "ms": 4000
- },
  "11f4f7b0": {
   "src": "voice/root/11f4f7b0.mp3",
   "ms": 3680
- },
- "2a74a358": {
-  "src": "voice/virus/2a74a358.mp3",
-  "ms": 2240
  },
  "23cd9a7b": {
   "src": "voice/root/23cd9a7b.mp3",
@@ -427,14 +375,6 @@
   "src": "voice/lam/69dba7f1.mp3",
   "ms": 5440
  },
- "6e336784": {
-  "src": "voice/virus/6e336784.mp3",
-  "ms": 2800
- },
- "b30c0041": {
-  "src": "voice/virus/b30c0041.mp3",
-  "ms": 5600
- },
  "7044e057": {
   "src": "voice/lam/7044e057.mp3",
   "ms": 4000
@@ -459,10 +399,6 @@
   "src": "voice/root/70ce19b7.mp3",
   "ms": 3120
  },
- "8fc7934e": {
-  "src": "voice/virus/8fc7934e.mp3",
-  "ms": 2800
- },
  "9d70e739": {
   "src": "voice/lam/9d70e739.mp3",
   "ms": 1760
@@ -482,10 +418,6 @@
  "937993f9": {
   "src": "voice/lam/937993f9.mp3",
   "ms": 4640
- },
- "da836f2e": {
-  "src": "voice/virus/da836f2e.mp3",
-  "ms": 4000
  },
  "adf8f75b": {
   "src": "voice/serv/adf8f75b.ogg",
@@ -562,62 +494,6 @@
  "7e94836b": {
   "src": "voice/lam/8eb46881.mp3",
   "ms": 9040
- },
- "b4776150": {
-  "src": "voice/virus/8a578d3e.mp3",
-  "ms": 2480
- },
- "e33ce922": {
-  "src": "voice/virus/238fdb02.mp3",
-  "ms": 4480
- },
- "f3391bf3": {
-  "src": "voice/virus/f19ac71b.mp3",
-  "ms": 3680
- },
- "d441cada": {
-  "src": "voice/virus/1f3a7ddc.mp3",
-  "ms": 4480
- },
- "90d9e645": {
-  "src": "voice/virus/8d021531.mp3",
-  "ms": 3360
- },
- "9ea27132": {
-  "src": "voice/virus/53826aab.mp3",
-  "ms": 3760
- },
- "d11b3709": {
-  "src": "voice/virus/1269b43d.mp3",
-  "ms": 2880
- },
- "1bb3e260": {
-  "src": "voice/virus/38f915ae.mp3",
-  "ms": 5120
- },
- "ff90f211": {
-  "src": "voice/virus/f8f334f5.mp3",
-  "ms": 2400
- },
- "f227a251": {
-  "src": "voice/virus/dd4b5135.mp3",
-  "ms": 3280
- },
- "3261c473": {
-  "src": "voice/virus/f7ca049b.mp3",
-  "ms": 4000
- },
- "8db8df0e": {
-  "src": "voice/virus/2a74a358.mp3",
-  "ms": 2240
- },
- "d8505b75": {
-  "src": "voice/virus/b30c0041.mp3",
-  "ms": 5600
- },
- "c7d5a280": {
-  "src": "voice/virus/8fc7934e.mp3",
-  "ms": 2800
  },
  "0a583e26": {
   "src": "voice/kru/0a583e26.mp3",
@@ -702,5 +578,73 @@
  "12b09937": {
   "src": "voice/lung/12b09937.mp3",
   "ms": 5228
+ },
+ "bdc2d54d": {
+  "src": "voice/virus/bdc2d54d.mp3",
+  "ms": 8555
+ },
+ "049310a0": {
+  "src": "voice/virus/049310a0.mp3",
+  "ms": 8691
+ },
+ "c597cd2f": {
+  "src": "voice/virus/c597cd2f.mp3",
+  "ms": 9998
+ },
+ "df635ce2": {
+  "src": "voice/virus/df635ce2.mp3",
+  "ms": 6384
+ },
+ "d6700193": {
+  "src": "voice/virus/d6700193.mp3",
+  "ms": 13130
+ },
+ "cb0c985e": {
+  "src": "voice/virus/cb0c985e.mp3",
+  "ms": 7596
+ },
+ "a57e70ca": {
+  "src": "voice/virus/a57e70ca.mp3",
+  "ms": 5176
+ },
+ "24fc102f": {
+  "src": "voice/virus/24fc102f.mp3",
+  "ms": 6067
+ },
+ "20ccea21": {
+  "src": "voice/virus/20ccea21.mp3",
+  "ms": 4259
+ },
+ "bc42cb7d": {
+  "src": "voice/virus/bc42cb7d.mp3",
+  "ms": 13422
+ },
+ "f227a251": {
+  "src": "voice/virus/f227a251.mp3",
+  "ms": 4942
+ },
+ "63b075a9": {
+  "src": "voice/virus/63b075a9.mp3",
+  "ms": 9524
+ },
+ "8db8df0e": {
+  "src": "voice/virus/8db8df0e.mp3",
+  "ms": 4253
+ },
+ "b69ef1ae": {
+  "src": "voice/virus/b69ef1ae.mp3",
+  "ms": 9075
+ },
+ "ffa5e906": {
+  "src": "voice/virus/ffa5e906.mp3",
+  "ms": 4042
+ },
+ "b31273ba": {
+  "src": "voice/virus/b31273ba.mp3",
+  "ms": 8115
+ },
+ "da836f2e": {
+  "src": "voice/virus/da836f2e.mp3",
+  "ms": 6685
  }
 }
