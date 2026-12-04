@@ -43,8 +43,8 @@ is split into *who complains / about what / why* with a Thai explanation that fa
 
 ## Features
 
-- **44 levels with a story.** In 2050, น้องล่าม lives inside every computer until the virus มั่วซั่ว breaks into the
-  school server. The player drives the virus out, helps ครูสมใจ (the teacher), and finally rescues น้องล่าม. 3D
+- **44 levels with a story.** น้องล่าม lives in the school server and turns Thai into commands, until the pile of her
+  guesses wakes up as the virus มั่วซั่ว. The player drives the virus out, helps ครูสมใจ (the teacher), and finally rescues น้องล่าม. 3D
   cutscenes and voice acting for every main line.
 - **One machine for the whole game.** Everything the player does carries over to the next level. น้องล่าม's memory
   files are written from what the player really typed, and deleting her brain means GAME OVER, because on a real

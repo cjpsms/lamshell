@@ -115,7 +115,7 @@ import('./stage.js').then(m => {
   earlyLines.splice(0).forEach(a => m.speak(...a));
 }).catch(e => console.warn('stage off:', e));
 
-const SCENE_NAMES = { intro: 'เปิดเรื่อง: ปี 2050', nowake: 'น้องล่ามไม่ตื่น', timeskip: 'สามเดือนต่อมา', ending: 'ตอนจบ' };
+const SCENE_NAMES = { intro: 'เปิดเรื่อง: ป้าเซิร์ฟกับน้องล่าม', nowake: 'น้องล่ามไม่ตื่น', timeskip: 'สามเดือนต่อมา', ending: 'ตอนจบ' };
 // Story cutscenes (full screen, 3D). Also optional: without them the levels still play.
 const cutscenes = import('./cutscene.js').catch(e => { console.warn('cutscenes off:', e); return null; });
 async function cutscene(name) {
@@ -841,7 +841,7 @@ async function gameOver(cmd) {
     ['<span class="small">rm ไม่มีถังขยะ ลบแล้วหายเลย</span>', 2000],
     ['ไม่มีล่ามคอยขวางอีกแล้ว<br>ไวรัสมั่วซั่วยึดป้าเซิร์ฟได้ทั้งเครื่อง', 2800],
     ['แล้วลามต่อไปทุกเครื่องในโลก', 2400],
-    ['ปี 2050 ไม่มีคอมเครื่องไหนเข้าใจคนอีกแล้ว<br>โลกไม่สงบสุขอีกต่อไป', 3000],
+    ['ไม่มีคอมเครื่องไหนเข้าใจคนอีกแล้ว<br>โลกไม่สงบสุขอีกต่อไป', 3000],
     ['<b class="gameover">GAME OVER</b>', 1400],
     ['<span class="small">บนเครื่องจริง อ่านให้ดีก่อนลบทุกครั้ง</span>', 600],
   ], 'เริ่มใหม่ตั้งแต่ต้น');

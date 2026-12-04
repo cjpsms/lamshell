@@ -278,16 +278,19 @@ const SCRIPTS = {
     await S.wait(3500);
     for (const p of POSE_TEST) { S.pose('lam', p); await S.wait(2500); }
   },
-  // Before 1-1: the world, น้องล่าม, and the virus.
+  // Before 1-1: ป้าเซิร์ฟ, น้องล่าม and her guess log, and the night มั่วซั่ว wakes up.
   async intro() {
     S.bg('future');
-    await S.caption('ปี 2050', 2200);
-    await S.caption('คอมพิวเตอร์ทุกเครื่องในโลก มีผู้ช่วยตัวเล็กๆ อาศัยอยู่', 3000);
+    await S.caption('โรงเรียนนี้มีเซิร์ฟเวอร์เก่าเครื่องหนึ่ง ทุกคนเรียกว่าป้าเซิร์ฟ', 3000);
+    await S.caption('การบ้าน เกรด ข้อสอบ อยู่ในเครื่องนี้หมด', 2600);
+    await S.caption('ในป้าเซิร์ฟมีล่ามตัวเล็กๆ อาศัยอยู่', 2400);
     await S.enter('lam', { x: 0, pose: 'wave' });
     await S.wait(600);
-    await S.say('lam', 'สวัสดี! เราชื่อน้องล่าม เป็นล่ามประจำเครื่องนี้');
-    await S.say('lam', 'ใครพิมพ์อะไรมา ภาษาไทยมั่วๆ ก็ได้ เราแปลเป็นภาษาเครื่องให้หมดเลย', { pose: 'cheer' });
+    await S.say('lam', 'สวัสดี! เราชื่อน้องล่าม ใครพิมพ์ภาษาไทยมา เราแปลเป็นคำสั่งให้');
+    await S.say('lam', 'พิมพ์ไทยมั่วๆ มาได้เลย แปลไม่ออกเราก็เดาเอา เราเดาเก่งนะ', { pose: 'cheer' });
     S.pose('lam', 'idle');
+    await S.caption('ทุกครั้งที่เดา น้องล่ามจดไว้ในไฟล์ guess.log ไม่มีใครเคยเปิดอ่าน ไม่มีใครเคยลบ', 3600);
+    await S.caption('คืนวันอาทิตย์', 2000);
     S.fx('glitch', 900);
     S.bg('alert');
     S.move('lam', -0.55);
@@ -295,17 +298,17 @@ const SCRIPTS = {
     await S.enter('virus', { x: 0.6, from: 'right', pose: 'glitch', ry: -0.35 });
     await S.wait(900);
     S.pose('lam', 'shock');
-    await S.say('virus', 'ฮ่าๆๆ ข้าคือไวรัสมั่วซั่ว!', { pose: 'laugh' });
-    await S.say('virus', 'ข้าจะกัดกินภาษาของล่ามไปทีละคำ ทีละเครื่อง จนไม่มีใครสั่งคอมได้อีก', { pose: 'glitch' });
-    await S.say('lam', 'ไม่นะ! ถ้าเราแปลไม่ได้ ทุกคนก็คุยกับคอมไม่รู้เรื่อง...', { pose: 'shock' });
+    await S.say('virus', 'ดูไฟล์... ปิดคอมดิ... ฮ่าๆๆ ข้าคือมั่วซั่ว!', { pose: 'laugh' });
+    await S.say('virus', 'เครื่องนี้ต่อไปเป็นของข้า', { pose: 'glitch' });
+    await S.say('lam', 'ไม่นะ... ทำไมเสียงมันคุ้นๆ', { pose: 'shock' });
     S.fx('glitch', 700);
     S.exit('virus', 'right');
     await S.wait(900);
     S.bg('future');
     S.move('lam', 0);
     S.face('lam', 0);
-    await S.say('lam', 'ตอนนี้เรายังพอแปลได้อยู่ แต่ต้องมีคนช่วย...', { pose: 'sad' });
-    await S.say('lam', 'เธอนั่นแหละ! เปิด terminal แล้วมาสู้ไปด้วยกันนะ', { pose: 'point' });
+    await S.say('lam', 'เช้านี้ใครเปิดห้องคอมคนแรก...', { pose: 'sad' });
+    await S.say('lam', 'เธอนั่นแหละ! เปิด terminal แล้วมาช่วยกันนะ', { pose: 'point' });
     S.pose('lam', 'wave');
     await S.caption('เปิด terminal...', 1800);
   },
@@ -325,14 +328,14 @@ const SCRIPTS = {
     await S.enter('root', { x: -0.6, from: 'left', ry: 0.3 });
     await S.wait(900);
     await S.say('root', 'ออกจากห้องขังมาได้แล้ว แต่น้องยังไม่ตื่น...', { pose: 'sad' });
-    await S.say('root', 'สมองของน้องมีไฟล์ขยะของไวรัสอุดอยู่ ต้องใช้เวลาหาทางเคลียร์ให้ปลอดภัย', { pose: 'idle' });
+    await S.say('root', 'มั่วซั่วชิ้นสุดท้ายมุดเข้าไปอุดสมองน้อง ปนอยู่กับความทรงจำ ลบผิดไฟล์เดียว น้องอาจจำเราไม่ได้อีกเลย', { pose: 'idle' });
+    await S.say('root', 'พี่ขอเวลาหาวิธีที่ไม่พลาด', { pose: 'nod' });
     await S.enter('kru', { x: -1.25, from: 'left', ry: 0.3 });
     await S.wait(800);
     await S.say('kru', 'ระหว่างนี้ ครูมีงานด่วนในเครื่องเยอะเลย ช่วยครูก่อนได้ไหมจ๊ะ', { pose: 'idle' });
-    await S.say('root', 'ช่วยครูไปก่อนนะ พี่จะหาทางปลุกน้องล่ามเอง', { pose: 'nod' });
     await S.enter('virus', { x: 1.3, from: 'right', pose: 'glitch', ry: -0.4 });
     S.fx('glitch', 700);
-    await S.say('virus', 'หลับยาวไปเลยล่ามน้อย ฮ่าๆๆ', { pose: 'laugh' });
+    await S.say('virus', 'หลับยาวไปเลยล่ามน้อย ข้าจะอยู่ในหัวเจ้าตลอดไป', { pose: 'laugh' });
     S.exit('virus', 'right');
   },
 
@@ -340,10 +343,11 @@ const SCRIPTS = {
   async timeskip() {
     S.bg('dark');
     await S.caption('3 เดือนต่อมา...', 3000);
+    await S.caption('เดือนมีนาคม อีกอาทิตย์เดียวพี่รูทจะจบ ม.6', 3000);
   },
 
 
-  // After 5-7: the blocks are gone, she wakes up.
+  // After LAST: the blocks are gone, she wakes up.
   async ending() {
     S.bg('dark');
     await S.enter('lam', { x: 0, pose: 'sleep' });
@@ -356,30 +360,30 @@ const SCRIPTS = {
     S.pose('lam', 'wake');
     await S.wait(1200);
     await S.say('lam', 'หืม...? ที่นี่ที่ไหน...');
-    await S.say('lam', 'ตื่นแล้ว! ภาษากลับมาครบเลย!', { pose: 'cheer' });
-    S.pose('lam', 'idle', { happy: 0.5 });
-    S.move('lam', 0.2);
-    await S.enter('root', { x: -0.75, from: 'left', ry: 0.3, face: { happy: 0.4 } });
-    await S.enter('kru', { x: 1.1, from: 'right', ry: -0.3, face: { happy: 0.5 } });
-    await S.wait(1000);
-    await S.say('root', 'ยินดีต้อนรับกลับมานะ', { pose: 'nod' });
-    await S.say('kru', 'เก่งมากเลย ช่วยทั้งครูทั้งน้องล่ามได้หมด', { pose: 'bow' });
-    S.pose('kru', 'idle');
-    S.pose('root', 'idle');
-    S.face('lam', 0);
-    await S.say('lam', 'ขอบคุณนะ ตอนเราหลับ เธอสั่งคอมได้เองหมดเลยนี่นา', { pose: 'idle' });
-    await S.say('lam', 'ต่อไปนี้ ไม่ต้องมีล่ามก็ได้แล้วล่ะ แต่เราจะอยู่ข้างๆ ตลอดนะ!', { pose: 'wave' });
     await S.enter('virus', { x: 2.1, pose: 'glitch', ry: -0.5 });
     S.fx('glitch', 600);
     await S.say('virus', 'ไม่จริง... ข้าแพ้คนที่อ่าน error เป็นงั้นเหรอ...', { pose: 'shock' });
     S.fx('glitch', 900);
     S.vanish('virus');
+    S.pose('lam', 'idle', { happy: 0.5 });
+    S.move('lam', 0.2);
+    await S.enter('root', { x: -0.75, from: 'left', ry: 0.3, face: { happy: 0.4 } });
+    await S.enter('kru', { x: 1.1, from: 'right', ry: -0.3, face: { happy: 0.5 } });
+    await S.wait(1000);
+    await S.say('root', 'ตื่นแล้ว!', { pose: 'nod' });
+    S.pose('root', 'idle');
+    S.face('lam', 0);
+    await S.say('lam', 'เราอ่านความทรงจำของตัวเองแล้ว ตอนเราหลับ เธอสั่งคอมได้เองหมดเลยนี่นา', { pose: 'idle' });
+    await S.say('lam', 'ต่อไปเราไม่เดาแทนแล้วนะ ถ้า error ตัวไหนอ่านไม่ออก ค่อยถามเรา แต่เราจะอยู่ข้างๆ ตลอด', { pose: 'wave' });
+    await S.say('kru', 'เก่งมากเลย ว่างๆ สอนครูพิมพ์ ls บ้างนะ', { pose: 'bow' });
+    S.pose('kru', 'idle');
+    await S.say('root', 'อาทิตย์หน้าพี่จบแล้ว ป้าเซิร์ฟฝากด้วยนะ แล้วเปลี่ยนรหัสด้วย pass123 มันง่ายไป', { pose: 'nod' });
     S.pose('lam', 'cheer');
     await S.caption('จบแล้ว ขอบคุณที่ช่วยน้องล่าม', 3500);
   },
 };
 
-export const CUTSCENES = { intro: 'เปิดเรื่อง: ปี 2050', nowake: 'น้องล่ามไม่ตื่น', timeskip: 'สามเดือนต่อมา', ending: 'ตอนจบ: น้องล่ามตื่นแล้ว' };
+export const CUTSCENES = { intro: 'เปิดเรื่อง: ป้าเซิร์ฟกับน้องล่าม', nowake: 'น้องล่ามไม่ตื่น', timeskip: 'สามเดือนต่อมา', ending: 'ตอนจบ: น้องล่ามตื่นแล้ว' };
 
 // Play one scene; resolves when it ends or is skipped. The game keeps working if anything here fails.
 export async function playCutscene(name) {
