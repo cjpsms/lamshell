@@ -15,10 +15,6 @@
   "src": "voice/lam/0fb2c1b3.mp3",
   "ms": 10560
  },
- "031b742a": {
-  "src": "voice/kru/031b742a.mp3",
-  "ms": 5680
- },
  "597d9c09": {
   "src": "voice/lam/597d9c09.mp3",
   "ms": 11760
@@ -30,10 +26,6 @@
  "8eb46881": {
   "src": "voice/lam/8eb46881.mp3",
   "ms": 9040
- },
- "fe8e684c": {
-  "src": "voice/kru/fe8e684c.mp3",
-  "ms": 4720
  },
  "afc395b4": {
   "src": "voice/lam/afc395b4.mp3",
@@ -67,21 +59,9 @@
   "src": "voice/lam/9c76cdf7.mp3",
   "ms": 5360
  },
- "4176663d": {
-  "src": "voice/kru/4176663d.mp3",
-  "ms": 5680
- },
- "d044109e": {
-  "src": "voice/kru/d044109e.mp3",
-  "ms": 8720
- },
  "13f275d5": {
   "src": "voice/lam/13f275d5.mp3",
   "ms": 7040
- },
- "b939e335": {
-  "src": "voice/kru/b939e335.mp3",
-  "ms": 5760
  },
  "985d5c85": {
   "src": "voice/root/985d5c85.mp3",
@@ -159,10 +139,6 @@
   "src": "voice/lam/1dcbf38e.mp3",
   "ms": 14080
  },
- "4490efec": {
-  "src": "voice/kru/4490efec.mp3",
-  "ms": 4320
- },
  "f42825fd": {
   "src": "voice/lam/f42825fd.mp3",
   "ms": 5920
@@ -182,10 +158,6 @@
  "3216df8a": {
   "src": "voice/lam/3216df8a.mp3",
   "ms": 6720
- },
- "d4922854": {
-  "src": "voice/kru/d4922854.mp3",
-  "ms": 4720
  },
  "7bed600f": {
   "src": "voice/lam/7bed600f.mp3",
@@ -235,10 +207,6 @@
   "src": "voice/lam/0027cf5e.mp3",
   "ms": 6000
  },
- "393bd764": {
-  "src": "voice/kru/393bd764.mp3",
-  "ms": 6240
- },
  "796b12e5": {
   "src": "voice/lam/796b12e5.mp3",
   "ms": 4160
@@ -259,10 +227,6 @@
   "src": "voice/lam/c6eedb7d.mp3",
   "ms": 5280
  },
- "df0ff05d": {
-  "src": "voice/kru/df0ff05d.mp3",
-  "ms": 5280
- },
  "2c7dbf59": {
   "src": "voice/lam/2c7dbf59.mp3",
   "ms": 4560
@@ -270,10 +234,6 @@
  "a56cc26e": {
   "src": "voice/lam/a56cc26e.mp3",
   "ms": 9680
- },
- "868bb7a4": {
-  "src": "voice/kru/868bb7a4.mp3",
-  "ms": 2080
  },
  "bbc2bdfe": {
   "src": "voice/lam/bbc2bdfe.mp3",
@@ -315,10 +275,6 @@
   "src": "voice/root/3d8c0f10.mp3",
   "ms": 8560
  },
- "64456db0": {
-  "src": "voice/kru/64456db0.mp3",
-  "ms": 6160
- },
  "49cb454a": {
   "src": "voice/root/49cb454a.mp3",
   "ms": 6960
@@ -331,17 +287,9 @@
   "src": "voice/root/1a5bedaf.mp3",
   "ms": 8400
  },
- "a97ff1db": {
-  "src": "voice/kru/a97ff1db.mp3",
-  "ms": 6800
- },
  "d3ae18f7": {
   "src": "voice/root/d3ae18f7.mp3",
   "ms": 5600
- },
- "a7a98a91": {
-  "src": "voice/kru/a7a98a91.mp3",
-  "ms": 6800
  },
  "bf6e8af0": {
   "src": "voice/root/bf6e8af0.mp3",
@@ -350,10 +298,6 @@
  "dd4b5135": {
   "src": "voice/virus/dd4b5135.mp3",
   "ms": 3280
- },
- "c4d5e99e": {
-  "src": "voice/kru/c4d5e99e.mp3",
-  "ms": 3920
  },
  "a12f5615": {
   "src": "voice/root/a12f5615.mp3",
@@ -403,10 +347,6 @@
   "src": "voice/root/eb74b097.mp3",
   "ms": 8320
  },
- "9558a9ac": {
-  "src": "voice/kru/9558a9ac.mp3",
-  "ms": 9360
- },
  "5646d229": {
   "src": "voice/root/5646d229.mp3",
   "ms": 2400
@@ -414,10 +354,6 @@
  "9d6393e6": {
   "src": "voice/root/9d6393e6.mp3",
   "ms": 7040
- },
- "ff629352": {
-  "src": "voice/kru/ff629352.mp3",
-  "ms": 6000
  },
  "535a81b0": {
   "src": "voice/root/535a81b0.mp3",
@@ -483,10 +419,6 @@
   "src": "voice/root/551330d2.mp3",
   "ms": 10640
  },
- "d575a729": {
-  "src": "voice/kru/d575a729.mp3",
-  "ms": 3600
- },
  "2a6c5971": {
   "src": "voice/lam/2a6c5971.mp3",
   "ms": 3760
@@ -523,10 +455,6 @@
   "src": "voice/root/a2f8768c.mp3",
   "ms": 5040
  },
- "8c762859": {
-  "src": "voice/kru/8c762859.mp3",
-  "ms": 4560
- },
  "70ce19b7": {
   "src": "voice/root/70ce19b7.mp3",
   "ms": 3120
@@ -546,10 +474,6 @@
  "184f9089": {
   "src": "voice/root/184f9089.mp3",
   "ms": 1600
- },
- "23ecf0c2": {
-  "src": "voice/kru/23ecf0c2.mp3",
-  "ms": 3040
  },
  "b5cb5e13": {
   "src": "voice/lam/b5cb5e13.mp3",
@@ -694,5 +618,81 @@
  "c7d5a280": {
   "src": "voice/virus/8fc7934e.mp3",
   "ms": 2800
+ },
+ "0a583e26": {
+  "src": "voice/kru/0a583e26.mp3",
+  "ms": 8444
+ },
+ "8b37a653": {
+  "src": "voice/kru/8b37a653.mp3",
+  "ms": 6881
+ },
+ "4aa2a284": {
+  "src": "voice/kru/4aa2a284.mp3",
+  "ms": 8227
+ },
+ "d044109e": {
+  "src": "voice/kru/d044109e.mp3",
+  "ms": 9006
+ },
+ "15dd14b3": {
+  "src": "voice/kru/15dd14b3.mp3",
+  "ms": 7798
+ },
+ "b008ce8d": {
+  "src": "voice/kru/b008ce8d.mp3",
+  "ms": 8715
+ },
+ "b765bb4c": {
+  "src": "voice/kru/b765bb4c.mp3",
+  "ms": 11148
+ },
+ "393bd764": {
+  "src": "voice/kru/393bd764.mp3",
+  "ms": 7115
+ },
+ "81769e4d": {
+  "src": "voice/kru/81769e4d.mp3",
+  "ms": 6002
+ },
+ "868bb7a4": {
+  "src": "voice/kru/868bb7a4.mp3",
+  "ms": 2280
+ },
+ "5cb9ad7f": {
+  "src": "voice/kru/5cb9ad7f.mp3",
+  "ms": 9335
+ },
+ "a97ff1db": {
+  "src": "voice/kru/a97ff1db.mp3",
+  "ms": 6962
+ },
+ "a7a98a91": {
+  "src": "voice/kru/a7a98a91.mp3",
+  "ms": 6074
+ },
+ "c4d5e99e": {
+  "src": "voice/kru/c4d5e99e.mp3",
+  "ms": 3927
+ },
+ "cbb898f2": {
+  "src": "voice/kru/cbb898f2.mp3",
+  "ms": 7792
+ },
+ "cbce5055": {
+  "src": "voice/kru/cbce5055.mp3",
+  "ms": 10603
+ },
+ "d575a729": {
+  "src": "voice/kru/d575a729.mp3",
+  "ms": 4530
+ },
+ "8c762859": {
+  "src": "voice/kru/8c762859.mp3",
+  "ms": 5220
+ },
+ "96ad8cae": {
+  "src": "voice/kru/96ad8cae.mp3",
+  "ms": 4003
  }
 }
