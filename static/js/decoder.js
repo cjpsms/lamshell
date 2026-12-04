@@ -78,3 +78,85 @@ export function decode(line) {
   if (!who) return null;
   return { who, what, why: '', tip: '', raw: line };
 }
+
+// A tip built from the real machine state (what exists, where we are), or null when nothing specific applies.
+const quoteArg = a => (/[\s'"\\$`*?\[\]()<>|&;!#~]/.test(a) ? `"${a}"` : a);
+const rebuild = (cmd, args) => [cmd, ...args.map(quoteArg)].join(' ');
+
+export function contextTip(line, ctx) {
+  try { return contextTipInner(String(line).replace(/\x1b\[[0-9;]*m/g, '').trim(), ctx || {}); } catch { return null; }
+}
+
+function contextTipInner(l, { res, fs, sh, password }) {
+  if (!l || !fs || !sh) return null;
+  const cmds = (res && res.cmds) || [];
+  const has = p => !!fs.get(sh.abs(p));
+  const isFile = p => { const n = fs.get(sh.abs(p)); return !!n && n.t !== 'd'; };
+  let m;
+
+  if ((m = /^bash: (.+): command not found$/.exec(l))) {
+    const w = m[1];
+    if (password && w === password) return 'sudo จำรหัสไว้สักพัก (ประมาณ 15 นาที) เลยไม่ถามซ้ำ ไม่ต้องพิมพ์รหัสเป็นคำสั่ง (รหัสโชว์บนจอแล้วด้วย ระวังนะ)';
+    if (!w.includes('/') && isFile(w)) return `จะรันไฟล์ในห้องนี้ต้องใส่ ./ ข้างหน้า: ./${w} (ไม่มี ./ เครื่องจะไปหาคำสั่งชื่อ ${w} ในระบบ)`;
+    return null;
+  }
+  if ((m = /^wc: invalid option -- '1'$/.exec(l))) return '-1 คือเลขหนึ่ง ตัวเลือกที่ถูกคือ -l (ตัว L เล็ก ย่อจาก lines)';
+
+  m = /^(?:bash: )?([\w.-]+): (.*): (?:No such file or directory)$/.exec(l);
+  if (!m) return null;
+  const [, who, mid] = m;
+  if (who === 'bash' && mid === 'dev/null') return '/dev/null ต้องมี / ข้างหน้า: 2>/dev/null';
+  const verb = (/^cannot (\w+)/.exec(mid) || [])[1];
+  const quoted = [...mid.matchAll(/'([^']*)'|"([^"]*)"/g)].map(x => x[1] ?? x[2]);
+  const names = quoted.length ? quoted : [mid];
+  const cands = cmds.filter(c => c.name === who);
+  const pick = n => cands.find(c => c.args.includes(n)) || cands[0];
+
+  if (verb === 'create' || verb === 'touch' || verb === 'move' || who === 'mkdir') {
+    const p = names[names.length - 1].replace(/\/+$/, '');
+    const parts = p.split('/').filter(Boolean);
+    const lead = p.startsWith('/') ? '/' : '';
+    for (let k = 1; k < parts.length; k++) {
+      const pre = lead + parts.slice(0, k).join('/');
+      if (has(pre)) continue;
+      if (who === 'mkdir') return `${pre} ยังไม่มี mkdir สร้างได้ทีละชั้น ใส่ -p ให้สร้างชั้นที่ขาดให้ครบ: mkdir -p ${p}`;
+      return `โฟลเดอร์ ${pre} ยังไม่มี สร้างก่อนด้วย mkdir ${pre} หรือเช็กว่าพิมพ์ชื่อถูกไหม`;
+    }
+    return null;
+  }
+
+  const name = names[0];
+  const cmd = pick(name);
+  const args = cmd ? cmd.args : [];
+
+  // a name with a space was split into pieces: bash passes `my` and `notes.txt` as two arguments
+  const i = args.indexOf(name);
+  for (let n = 2; n <= 3 && i >= 0; n++) {
+    const joined = args.slice(i, i + n).join(' ');
+    if (args.length >= i + n && has(joined)) {
+      const fixed = [...args.slice(0, i), joined, ...args.slice(i + n)];
+      return `ชื่อไฟล์มีช่องว่าง เครื่องเลยแยกเป็น ${args.slice(i, i + n).join(' กับ ')} ครอบชื่อด้วย "..." แบบนี้: ${rebuild(who, fixed)}`;
+    }
+  }
+  if (i > 0 && has(args[i - 1] + ' ' + name)) return null;   // second half of a split name: the first line already told
+
+  // mv/cp with the two names the wrong way round
+  if ((who === 'mv' || who === 'cp') && verb === 'stat' && cmd) {
+    const ops = args.filter(a => !a.startsWith('-'));
+    if (ops.length === 2 && ops[0] === name && !has(ops[0]) && isFile(ops[1]))
+      return `${name} ยังไม่มี แต่ ${ops[1]} มี สลับลำดับหรือเปล่า? รูปแบบคือ ${who} ${who === 'mv' ? 'ชื่อเดิม ชื่อใหม่' : 'ต้นทาง ปลายทาง'}: ${who} ${quoteArg(ops[1])} ${quoteArg(name)}`;
+  }
+
+  // the name exists, but in a folder below the current one
+  if (!name.includes('/') && name) {
+    const cwd = sh.cwd === '/' ? '/' : sh.cwd + '/';
+    const found = fs.allPaths().map(p => p.replace(/\/$/, '')).filter(p => p.startsWith(cwd) && p.slice(p.lastIndexOf('/') + 1) === name)
+      .map(p => p.slice(cwd.length)).filter(r => r !== name).sort((a, b) => a.length - b.length).slice(0, 2);
+    if (found.length) {
+      const where = found.map(r => r.slice(0, r.lastIndexOf('/'))).join(' และ ');
+      const fixed = args.length ? args.map(a => (a === name ? found[0] : a)) : [found[0]];
+      return `${name} ไม่ได้อยู่ในห้องนี้ แต่อยู่ใน ${where} บอกทางด้วย / แบบนี้: ${rebuild(who, fixed)}`;
+    }
+  }
+  return null;
+}

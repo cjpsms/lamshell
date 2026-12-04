@@ -124,7 +124,7 @@ export const LEVELS = [
       ['เข้าไปในห้องซ้อม (practice)', g => g.sh.cwd === PRACTICE || g.hist.some(r => r.cwd === PRACTICE), { type: 'เข้าไปในห้อง practice',
         say: 'เก่งมาก ทีนี้ลองสั่งต่อกันหลายเรื่อง เริ่มจากเดินเข้าห้องซ้อม practice' }],
       ['สร้างไฟล์ชื่อ hello.txt', g => g.fs.isFile(PRACTICE + '/hello.txt'), { type: 'สร้างไฟล์ชื่อ hello.txt',
-        say: 'สังเกตบรรทัดสีเขียว ~/school/start/practice เปลี่ยนตามว่าเราอยู่ห้องไหน ทีนี้สร้างไฟล์ใหม่ในห้องนี้' }],
+        say: 'สังเกตตัวสีฟ้า ~/school/start/practice เปลี่ยนตามว่าเราอยู่ห้องไหน ทีนี้สร้างไฟล์ใหม่ในห้องนี้' }],
       ['ดูอีกรอบว่ามี hello.txt แล้ว', g => g.hist.some(r => r.cmds.some(c => c.name === 'ls') && r.stdout.includes('hello.txt')), { type: 'ดูไฟล์',
         say: 'เงียบไปใช่ไหม? ไม่ได้พังนะ ใน Linux ถ้าไม่มีอะไรตอบกลับ ส่วนมากแปลว่าสำเร็จ ลองดูของในห้องอีกรอบ' }],
       ['ออกจากห้องซ้อม', g => g.hist.some(r => r.cwd === PRACTICE) && g.sh.cwd === START, { type: 'ออกจากห้องนี้',
@@ -364,14 +364,22 @@ export const LEVELS = [
     intro: [['kru', 'เมื่อวานเจอแค่ของเทอม 1 ครูยังมีไฟล์เกรดอีกไฟล์ที่จำชื่อไม่ได้แล้ว รู้แค่ว่ามีคำว่า grade ช่วยหาให้ครบทั้งสองไฟล์ทีจ้า'], ['lam', 'เริ่มจากค้นด้วยชื่อเต็ม grades.txt ก่อน ถามเราได้เลย']],
     mission: 'หาไฟล์เกรดทั้งสองไฟล์ในตึกนี้ (ทุกห้องข้างใน)',
     steps: [
-      ['ค้นด้วยชื่อเต็ม grades.txt จนเห็นที่อยู่', g => g.hist.some(r => !r.line.includes('*') && r.stdout.includes('old/2569/term1/grades.txt'))],
+      ['ค้นด้วยชื่อเต็ม grades.txt จนเห็นที่อยู่', g => g.hist.some(r => !r.line.includes('*') && r.stdout.includes('old/2569/term1/grades.txt')),
+        { say: 'ข้อแรกค้นด้วยชื่อเต็ม ไม่ต้องมี * พิมพ์ find . -name grades.txt (หรือบอกเป็นภาษาไทยก็ได้)' }],
       ['ค้นทุกไฟล์ที่ชื่อมีคำว่า grade (ใช้ *)', g => sawOut(g, 'grade_m3.csv')],
     ],
-    hint1: ['find', '.', '-name', '"*grade*"'], solution: 'find . -name grades.txt → find . -name "*grade*"', cards: ['find -name'],
+    hint1: ['find', '.', '-name', 'grades.txt', 'แล้วค่อย "*grade*"'], solution: 'find . -name grades.txt → find . -name "*grade*"', cards: ['find -name'],
     check: g => g.hist.some(r => !r.line.includes('*') && r.stdout.includes('old/2569/term1/grades.txt')) && sawOut(g, 'grade_m3.csv'),
+    nudge: g => {
+      const r = g.res;
+      if (!r.cmds.some(c => c.name === 'find')) return;
+      if (!r.stdout.trim()) return 'find ทำงานแล้วแต่ไม่เจออะไรเลย ชื่อที่ให้หาไม่ตรงกับไฟล์ไหน ข้อแรกให้ใช้ชื่อเต็มและสะกดให้ตรง: find . -name grades.txt';
+      if (r.line.includes('*') && r.stdout.includes('old/2569/term1/grades.txt') && !g.hist.some(h => !h.line.includes('*') && h.stdout.includes('old/2569/term1/grades.txt')))
+        return 'เจอแล้ว แต่ข้อ 1 อยากให้ค้นด้วยชื่อเต็มที่ไม่มี * ลองพิมพ์ find . -name grades.txt';
+    },
     outro: [
       ['lam', 'find = ค้น . = เริ่มจากห้องนี้ (และทุกห้องข้างใน) -name = ค้นจากชื่อ'],
-      ['lam', '"*grade*" = ชื่ออะไรก็ได้ที่มี grade อยู่ * แปลว่า "อะไรก็ได้" และครอบด้วย "..." เพื่อให้ find ได้ดอกจันไปใช้เอง'],
+      ['lam', '"*grade*" = ชื่ออะไรก็ได้ที่มี grade อยู่ * แปลว่า "อะไรก็ได้" ใส่ "..." ครอบไว้ เพื่อให้ * ไปถึง find ครบ'],
     ],
   },
   {
@@ -431,7 +439,7 @@ export const LEVELS = [
     intro: [['lung', 'บ้านของหนูคือ ~ นะ หลงเมื่อไหร่ กลับบ้านก่อนแล้วค่อยเดินใหม่'], ['lam', 'หลงเข้ามาลึกเกิน! ลองถอยออกไปทีละชั้น หรือกลับบ้านทีเดียวเลยก็ได้']],
     mission: 'กลับบ้าน (~)',
     steps: [['กลับบ้าน (~)', g => g.sh.cwd === HOME]],
-    hint1: ['cd ..', 'cd ~'], solution: 'cd ~', cards: ['cd ..'],
+    hint1: ['cd ..', 'cd ~'], solution: 'cd ~', cards: ['cd ~'],
     check: g => g.sh.cwd === HOME,
     outro: [['lam', 'cd .. = ถอยหนึ่งชั้น, cd ~ หรือ cd เฉยๆ = กลับบ้าน']],
   },
@@ -485,6 +493,7 @@ export const LEVELS = [
     steps: [['ลบ junk1.iso', g => !g.fs.exists(S + '/storage/junk1.iso')], ['ลบ junk2.mp4', g => !g.fs.exists(S + '/storage/junk2.mp4')], ['วิดีโอรุ่นยังอยู่', g => !g.fs.exists(S + '/storage/junk1.iso') && !g.fs.exists(S + '/storage/junk2.mp4') && g.fs.exists(S + '/storage/yearbook_video.mp4')]],
     hint1: ['rm'], solution: 'rm junk1.iso junk2.mp4', cards: [],
     check: g => !g.fs.exists(S + '/storage/junk1.iso') && !g.fs.exists(S + '/storage/junk2.mp4') && g.fs.exists(S + '/storage/yearbook_video.mp4'),
+    forbid: [S + '/storage/yearbook_video.mp4'],
     fail: g => !g.fs.exists(S + '/storage/yearbook_video.mp4') && 'วิดีโอรุ่นหายไปแล้ว!! บนเครื่องจริงไม่มีปุ่มย้อนเวลานะ กด "ย้อนเวลา" แล้วลองใหม่',
     outro: [['lam', 'เยี่ยม! "ดูก่อนลบ" คือนิสัยมือโปร ลบผิดไฟล์บนเครื่องจริงเรียกคืนไม่ได้นะ']],
   },
@@ -512,8 +521,8 @@ export const LEVELS = [
     mission: 'ซ้อมพิมพ์ผิด อ่าน error ด้วยสมุดน้องล่าม แล้วแก้ให้ถูก',
     steps: [
       ['พิมพ์ผิดก่อน: ชื่อไฟล์ขาดหนึ่งตัว', g => g.hist.some(r => r.stderr.includes('No such file')), { type: 'cat readme.tx' }],
-      ['เปิดสมุดน้องล่ามอ่าน error', g => g.decoderOpened, { hint: 'กดปุ่ม "เปิดสมุดน้องล่าม" ใต้ error',
-        say: 'เครื่องบ่นแล้ว ลองกดปุ่ม "เปิดสมุดน้องล่าม" ใต้ error ดูว่าใครบ่น บ่นเรื่องอะไร เพราะอะไร' }],
+      ['เปิดสมุดน้องล่ามอ่าน error', g => g.decoderOpened, { hint: 'กดปุ่ม "เปิดสมุดน้องล่าม" ในช่องข้อความของน้องล่าม',
+        say: 'เครื่องบ่นแล้ว ลองกดปุ่ม "เปิดสมุดน้องล่าม" ในช่องข้อความของน้องล่าม ดูว่าใครบ่น บ่นเรื่องอะไร เพราะอะไร' }],
       ['แก้ชื่อไฟล์แล้วพิมพ์ใหม่', g => g.hist.some(r => r.code === 0 && r.stdout.includes('ห้องซ้อม')), { type: 'cat readme.txt',
         say: 'cat (ใครบ่น) : readme.tx (เรื่องอะไร) : No such file or directory (เพราะไม่มีไฟล์นี้) แปลว่าชื่อผิด ลองแก้ชื่อ กดลูกศรขึ้นเรียกคำสั่งเดิมมาแก้ก็ได้' }],
     ],
@@ -525,7 +534,7 @@ export const LEVELS = [
     id: '4-1', softBook: true, phase: 4, title: 'สะกดผิดนิดเดียว', place: 'คืนวันพุธ คืนก่อนสอบ ห้องคอมปิดไฟ', cwd: S,
     arrive: fs => bite(fs, 'คืนวันพุธ: เลือกหลับเอง ให้มั่วซั่วอด (ดู last_log.dat)'),
     intro: [
-      ['root', 'น้องล่ามทิ้งสมุดถอดรหัสไว้ให้ (ปุ่ม "เปิดสมุดน้องล่าม" ใต้ error) มั่วซั่วหิวแล้ว คืนนี้มันจะวางกับดักให้เราพิมพ์ผิด ระวังด้วย'],
+      ['root', 'น้องล่ามทิ้งสมุดถอดรหัสไว้ให้ (ปุ่ม "เปิดสมุดน้องล่าม" ในช่องข้อความของน้องล่าม) มั่วซั่วหิวแล้ว คืนนี้มันจะวางกับดักให้เราพิมพ์ผิด ระวังด้วย'],
       ['root', 'จากนี้ไม่มีใครแปลให้ พิมพ์ผิดก็จะเห็นแบบที่คนใช้ Linux จริงเห็น ตัวเลขใน [ ] คือ exit code: 0 = สำเร็จ'],
       ['root', 'ลองก่อนเลย: ดูว่าในห้องมีอะไร'],
     ],
@@ -540,7 +549,7 @@ export const LEVELS = [
     intro: [['kru', 'ครูจดเวลาสอบไว้ในไฟล์ my notes.txt มีช่องว่างในชื่อด้วยนะ อ่านให้ครูทีว่าพรุ่งนี้สอบกี่โมง']],
     mission: 'อ่านไฟล์ my notes.txt',
     steps: [['ดูชื่อไฟล์ในห้อง', g => ranOk(g, 'ls') || sawOut(g, 'พรุ่งนี้สอบ')], ['อ่าน my notes.txt', g => sawOut(g, 'พรุ่งนี้สอบ')]],
-    hint1: ['cat', '"..."'], solution: 'cat "my notes.txt"', cards: ['"ชื่อมีช่องว่าง"'],
+    hint1: ['cat', '"ชื่อไฟล์ ที่มีช่องว่าง"'], solution: 'cat "my notes.txt"', cards: ['"ชื่อมีช่องว่าง"'],
     check: g => sawOut(g, 'พรุ่งนี้สอบ'),
     outro: [['root', 'ช่องว่างแบ่งคำ cat เลยนึกว่ามี 2 ไฟล์ my กับ notes.txt ครอบด้วย "..." ให้เป็นชื่อเดียว']],
   },

@@ -76,8 +76,8 @@
       </div>
       <div class="termwrap">
         <div id="term">
-          <div id="lines"></div>
-          <div class="inrow"><span id="pcwd" class="pcwd"></span><span id="plabel" class="plabel"></span><span class="cmdbox"><span id="ghost" class="ghost" aria-hidden="true"></span><input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false"></span></div>
+          <div id="lines" role="log" aria-label="ผลลัพธ์ใน terminal"></div>
+          <div class="inrow"><span id="pcwd" class="pcwd"></span><span id="plabel" class="plabel"></span><span class="cmdbox"><span id="ghost" class="ghost" aria-hidden="true"></span><input id="cmd" aria-label="พิมพ์คำสั่ง" autocomplete="off" autocapitalize="off" spellcheck="false"></span></div>
         </div>
         <div id="overlay" class="overlay"></div>
         <div id="piki" class="pikiwrap" hidden></div>
@@ -113,7 +113,7 @@
       <div class="err"></div>
       <button name="go" class="go">สมัครและเข้าเล่น</button>
     </form>
-    <button type="button" class="guest linkbtn">เล่นแบบไม่บันทึก (ไม่ส่งข้อมูลใดๆ)</button>
+    <button type="button" class="guest linkbtn">เล่นเลย (บันทึกในเบราว์เซอร์นี้เท่านั้น ไม่ส่งข้อมูล)</button>
   </div>
 </div>
 <script type="module" src="js/boot.js"></script>

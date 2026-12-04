@@ -26,8 +26,7 @@ let aiState = null;
 export async function aiStatus() {
   if (aiState) return aiState;
   try {
-    const r = await fetch('api/health', { signal: AbortSignal.timeout(3000) });
-    const j = await r.json();
+    const j = await (window.lamHealth || fetch('api/health', { signal: AbortSignal.timeout(3000) }).then(r => r.json()));
     aiState = { ok: !!j.ai, server: true, model: j.model || '' };
   } catch {
     aiState = { ok: false, server: false };
