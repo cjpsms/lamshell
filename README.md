@@ -119,4 +119,4 @@ Source is public for review. © 2026 cjpsms, all rights reserved. A license will
 
 - Game design and story: cj ([github.com/cjpsms](https://github.com/cjpsms))
 - 3D characters: made by cj in VRoid Studio from VRoid sample models (VRoidPreset A-Z terms: free to use, not CC0)
-- Voice acting: Gemini TTS, one designed voice per character (น้องล่าม and พี่รูท still use their ElevenLabs voices until their new ones are finished) · Fonts: IBM Plex Sans Thai and Cascadia Mono
+- Voice acting: Gemini TTS, one designed voice per character (น้องล่าม still uses its ElevenLabs voice until the new one is finished) · Fonts: IBM Plex Sans Thai and Cascadia Mono
