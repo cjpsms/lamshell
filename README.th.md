@@ -109,4 +109,4 @@ Anthropic API (`pip install anthropic`), OpenAI, Google Gemini หรือ Open
 
 - ออกแบบเกมและเนื้อเรื่อง: cj ([github.com/cjpsms](https://github.com/cjpsms))
 - ตัวละคร 3D: cj สร้างใน VRoid Studio จากโมเดลตัวอย่างของ VRoid (ข้อตกลง VRoidPreset A-Z: ใช้ได้อิสระ ไม่ใช่ CC0)
-- เสียงพากย์: ElevenLabs (ป้าเซิร์ฟใช้เสียงจาก Gemini TTS) · ฟอนต์ IBM Plex Sans Thai และ Cascadia Mono
+- เสียงพากย์: ทุกเสียงจาก Gemini TTS ออกแบบเสียงแยกให้ตัวละครละหนึ่งเสียง · ฟอนต์ IBM Plex Sans Thai และ Cascadia Mono

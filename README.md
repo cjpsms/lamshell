@@ -119,4 +119,4 @@ Source is public for review. © 2026 cjpsms, all rights reserved. A license will
 
 - Game design and story: cj ([github.com/cjpsms](https://github.com/cjpsms))
 - 3D characters: made by cj in VRoid Studio from VRoid sample models (VRoidPreset A-Z terms: free to use, not CC0)
-- Voice acting: ElevenLabs (ป้าเซิร์ฟ uses a Gemini TTS voice) · Fonts: IBM Plex Sans Thai and Cascadia Mono
+- Voice acting: all voices by Gemini TTS, one designed voice per character · Fonts: IBM Plex Sans Thai and Cascadia Mono
