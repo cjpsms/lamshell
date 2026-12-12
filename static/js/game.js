@@ -8,6 +8,7 @@ import { BLANK, maskCommand, skeleton, commandNames, tokens, unquote } from './m
 import { isMuted, setMuted } from './voice.js';
 import { worldFor, saveWorld, levelStart, forgetWorld, keptFiles, restoreKept } from './world.js';
 import { logInput, clearJournal } from './journal.js';
+import { playSub } from './subs.js';
 import { session, key, signOut } from './account.js';
 import { track } from './sync.js';
 import { CHECKPOINTS, runQuiz } from './quiz.js';
@@ -122,11 +123,16 @@ function write(kind, s) {
 // Character stage (3D models). Loaded on the side: if three.js or a model fails, the game still works.
 let stage = null;
 const earlyLines = [];   // lines said before the stage finished loading (the first level's intro)
+let stageOff = false;    // no 3D: the bottom subtitles play on their own (subs.js)
 import('./stage.js').then(m => {
   m.initStage($('#cast'));
   stage = m;
   earlyLines.splice(0).forEach(a => m.speak(...a));
-}).catch(e => console.warn('stage off:', e));
+}).catch(e => {
+  console.warn('stage off:', e);
+  stageOff = true;
+  earlyLines.splice(0).forEach(([who, name, text, , o]) => playSub(who, name, text, o.now));
+});
 
 const SCENE_NAMES = { intro: 'เปิดเรื่อง: ป้าเซิร์ฟกับน้องล่าม', nowake: 'น้องล่ามไม่ตื่น', timeskip: 'สามเดือนต่อมา', ending: 'ตอนจบ' };
 // Story cutscenes (full screen, 3D). Also optional: without them the levels still play.
@@ -160,7 +166,7 @@ function say(who, text, extraHtml = '', now = false) {
   const [name] = WHO[who];
   const el = note(`<div class="who">${name}</div>${esc(text)}${extraHtml}`, 'say who-' + who);
   const line = [who, name, text, moodFor(who, text), { now }];
-  if (stage) stage.speak(...line); else earlyLines.push(line);
+  if (stage) stage.speak(...line); else if (stageOff) playSub(who, name, text, now); else earlyLines.push(line);
   return el;
 }
 

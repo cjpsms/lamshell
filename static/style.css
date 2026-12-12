@@ -196,7 +196,7 @@ aside { position: relative; }
 .linkbtn { background: none; border: none; color: var(--muted); font-size: 12px; padding: 0; text-decoration: underline; }
 
 /* ================= Windows Terminal window ================= */
-.stage { min-width: 0; min-height: 0; display: flex; padding: 16px; }
+.stage { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 16px; }
 .wt { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--wt-bg); border: 1px solid var(--wt-border); border-radius: 8px; overflow: hidden; font-family: var(--ui); }
 .wt-bar { display: flex; align-items: flex-end; gap: 2px; height: 40px; padding-left: 8px; background: var(--wt-chrome); color: #fff; font-size: 12px; user-select: none; flex: none; }
 .wt-tab { display: flex; align-items: center; gap: 10px; height: 32px; min-width: 180px; max-width: 320px; padding: 0 12px; background: transparent; border: 0; border-radius: 8px 8px 0 0; color: inherit; font: inherit; text-align: left; }
@@ -211,6 +211,19 @@ aside { position: relative; }
 .wt-x:hover { background: var(--wt-tab-hover); }
 .wt-btn { align-self: center; width: 32px; height: 28px; margin-top: 4px; display: grid; place-items: center; padding: 0; border: 0; background: none; border-radius: 4px; color: #d0d0d0; }
 .wt-btn:hover { background: var(--wt-tab-hover); }
+
+/* Subtitles under the terminal, game-style: the line being spoken right now, in time with the voice.
+   The band keeps its height when empty so the terminal never jumps. The side feed stays as the backlog. */
+.subs { flex: none; min-height: calc(2 * 1.5em + 14px); padding: 14px 24px 0; text-align: center; font: 19px/1.5 var(--sans); color: #f4f4f4; opacity: 0; transition: opacity .15s ease; }
+.subs.show { opacity: 1; }
+.subs-who { margin-right: .5em; font-weight: 700; }
+.subs-text { text-wrap: pretty; }
+.subs.who-lam .subs-who { color: var(--amber); }
+.subs.who-kru .subs-who { color: var(--pink); }
+.subs.who-root .subs-who { color: var(--green); }
+.subs.who-virus .subs-who { color: var(--violet); }
+.subs.who-lung .subs-who { color: var(--teal); }
+.subs.who-serv .subs-who { color: var(--c-cyan); }
 
 .termwrap { position: relative; flex: 1; min-height: 0; display: flex; }
 #term { flex: 1; overflow-y: auto; padding: 6px 10px 16px; font-family: var(--mono); font-size: 15px; line-height: 1.3; color: var(--wt-fg); cursor: text; scrollbar-width: thin; scrollbar-color: #4a4a4a transparent; }
@@ -261,6 +274,7 @@ aside { position: relative; }
   .feed { max-height: 40vh; }
   .cast { height: 200px; }
   .stage { padding: 0; height: 75vh; }
+  .subs { font-size: 16px; padding: 10px 12px 0; }
   .wt { border-radius: 0; border-left: none; border-right: none; }
   .wt-tab { min-width: 0; flex: 1; }
   #term { font-size: 13.5px; }

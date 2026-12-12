@@ -9,6 +9,7 @@ import { playVoice, stopVoice, voiceLevel } from './voice.js';
 import { rigOf, BODY, noise } from './motion.js';
 import { Scenery, prepRenderer } from './scenery.js';
 import { FrameGuard, reducedMotion } from './gfx.js';
+import { showSub, hideSub } from './subs.js';
 
 const MODELS = {
   lam: 'models/lam.vrm', kru: 'models/kru.vrm', root: 'models/root.vrm', lung: 'models/lung.vrm', virus: 'models/virus.vrm',
@@ -101,6 +102,7 @@ async function play() {
     }
     box.classList.remove('swap');
     mood = m;
+    showSub(who, name, text);
     const voiced = await playVoice(who, text);   // voiced line: its real length decides how long we talk
     if (voiced) dur = voiced + 250;
     talkUntil = performance.now() + (voiced || dur);
@@ -110,6 +112,7 @@ async function play() {
     cutLine = null;
     if (cur) rigOf(cur).hush();
     box.classList.remove('talking');
+    if (!queue.length) hideSub();
     if (queue.length && !wasCut) await wait(PAUSE);   // a cut line hands over at once
   }
   playing = false;
