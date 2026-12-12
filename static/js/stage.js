@@ -50,6 +50,7 @@ export function initStage(el) {
   guard = new FrameGuard();
   clock = new THREE.Clock();
   new ResizeObserver(resize).observe(el);
+  initMouse();
   resize();
   renderer.setAnimationLoop(tick);
   // น้องล่าม stands on stage until someone speaks.
@@ -216,9 +217,11 @@ function tick() {
   }
   if (act) reactPose(n => rig.bone(n), act.kind, actK, t);
   else rig.speechHands(0.75);
+  const m = mouseFrame(dt, t, { talking, sleeping, bone: n => rig.bone(n) });
+  if (m.face) face = m.face;
   rig.update(dt, {
-    look: camera.position, lookW: sleeping ? 0 : 1, glances: !act, breathe: sleeping ? 2 : 1, sway: 0.7, head: sleeping ? 0.3 : 1,
-    face, eyes: sleeping ? 1 : null, level: voiceLevel(), stiff: act ? 1.6 : 1,
+    look: m.look || camera.position, lookW: sleeping ? 0 : 1, glances: !act && !m.look, breathe: sleeping ? 2 : 1, sway: 0.7,
+    head: sleeping ? 0.3 : 1, face, eyes: sleeping ? 1 : m.eyes ?? null, level: voiceLevel(), stiff: act ? 1.6 : 1,
   });
   box.classList.toggle('asleep', sleeping);
   cur.update(dt);
@@ -343,6 +346,185 @@ function reactPose(bone, kind, k, t) {
     bone('neck').rotation.y = 0.18 * env;
     bone('rightHand').rotation.z = Math.sin(t * 14) * 0.25 * env;
   }
+}
+
+// ---------- the mouse ----------
+// Whoever is on stage follows the pointer with their eyes and head. Over the top of the head the cursor becomes a
+// hand: press to pat, hold and move to stroke (eyes close, head leans into it). Three more:
+//   poke the face   -> flinches back with puffed cheeks; poke three times quickly and they turn away, sulking
+//   come back       -> the pointer enters the box after a while away: a wave hello
+//   shake the mouse -> fast circles over the box make them dizzy, head wobbling round
+// Only the face and pose change; nothing is said, so a spoken line is never interrupted.
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), _hp = new THREE.Vector3(), _pt = new THREE.Vector3();
+const ms = {
+  at: -1e9,           // performance.now() of the last pointer move anywhere on the page
+  inside: false, leftAt: -1e9,
+  down: false, pat: 0, roll: 0, rollV: 0, lastX: 0,
+  pokes: [], sulkUntil: 0,
+  shake: 0, lastMove: null,
+  touch: null,        // { kind: 'poke' | 'wave' | 'dizzy', t0, dur, side }
+};
+const FOLLOW_MS = 2500;   // keep looking at a pointer that stopped moving for this long
+
+function pointerNdc(e) {
+  const r = canvas.getBoundingClientRect();
+  if (!r.width) return false;
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  return true;
+}
+// Where the pointer is on a plane through the head, facing the camera (world space): for hit tests.
+function pointerPoint(out) {
+  const hp = cur.humanoid.getRawBoneNode('head').getWorldPosition(_hp);
+  ray.setFromCamera(ndc, camera);
+  return out.copy(ray.ray.origin).addScaledVector(ray.ray.direction, camera.position.distanceTo(hp));
+}
+// What to look at: 1 m out from the head toward the camera, moved sideways/up by the pointer's place on screen
+// (camera axes), so the centre of the box means "look at me" and the edges of the page turn the head about 40°.
+const _cx = new THREE.Vector3(), _cy = new THREE.Vector3(), _cz = new THREE.Vector3();
+function lookPoint(out) {
+  const hp = cur.humanoid.getRawBoneNode('head').getWorldPosition(_hp);
+  camera.matrixWorld.extractBasis(_cx, _cy, _cz);
+  const x = THREE.MathUtils.clamp(ndc.x, -2, 2), y = THREE.MathUtils.clamp(ndc.y, -2, 2);
+  return out.copy(camera.position).sub(hp).normalize().add(hp).addScaledVector(_cx, x * 0.42).addScaledVector(_cy, y * 0.3);
+}
+// Which part of the character is under the pointer: 'head' (top of the head), 'face' or null.
+function region() {
+  if (!cur || lent || canvas.hidden) return null;
+  const hp = cur.humanoid.getRawBoneNode('head').getWorldPosition(_hp).clone(), p = pointerPoint(_pt);
+  const dx = Math.abs(p.x - hp.x), dy = p.y - hp.y;
+  if (dx < 0.12 && dy > 0.115 && dy < 0.26) return 'head';
+  if (dx < 0.085 && dy > -0.02 && dy <= 0.115) return 'face';
+  return null;
+}
+const busyTalking = () => playing || performance.now() < talkUntil;
+const sleepingNow = () => asleep && curWho === 'lam' && !busyTalking();
+
+function startTouch(kind, dur, extra = {}) { ms.touch = { kind, t0: clock.elapsedTime, dur, ...extra }; }
+// The same stamped word beside the character that the wordless reactions use.
+function showTag(label, cls) {
+  tagEl.textContent = label;
+  tagEl.className = 'react-tag';
+  void tagEl.offsetWidth;   // restart the CSS animation
+  tagEl.className = 'react-tag show ' + cls;
+}
+
+function initMouse() {
+  addEventListener('pointermove', e => {
+    if (!pointerNdc(e)) return;
+    ms.at = performance.now();
+    if (!ms.inside) return;
+    // shake meter: distance moved per second, fast circles fill it
+    if (ms.lastMove) ms.shake += Math.hypot(e.clientX - ms.lastMove[0], e.clientY - ms.lastMove[1]);
+    ms.lastMove = [e.clientX, e.clientY];
+    if (ms.down) { ms.rollV += (e.clientX - ms.lastX) * 0.004; ms.lastX = e.clientX; }
+    const r = region();
+    box.classList.toggle('can-pat', r === 'head');
+    box.classList.toggle('can-poke', r === 'face');
+  }, { passive: true });
+  box.addEventListener('pointerenter', () => {
+    ms.inside = true; ms.lastMove = null;
+    const away = performance.now() - ms.leftAt;
+    if (away > 8000 && !ms.touch && !act && !busyTalking() && !sleepingNow()) startTouch('wave', 2.2);
+  });
+  box.addEventListener('pointerleave', () => {
+    ms.inside = false; ms.leftAt = performance.now();
+    box.classList.remove('can-pat', 'can-poke');
+  });
+  box.addEventListener('pointerdown', e => {
+    pointerNdc(e);
+    const r = region();
+    if (r === 'head') {
+      ms.down = true; ms.lastX = e.clientX; ms.rollV -= 0.05;
+      box.classList.add('petting');
+      box.setPointerCapture?.(e.pointerId);
+      e.preventDefault();
+    } else if (r === 'face' && !sleepingNow()) {
+      const now = performance.now();
+      ms.pokes = ms.pokes.filter(t => now - t < 2500).concat(now);
+      if (ms.pokes.length >= 3) { ms.sulkUntil = now + 3500; ms.pokes = []; showTag('งอนแล้ว', 'r-sulk'); }
+      startTouch('poke', 0.9, { side: ndc.x < 0 ? -1 : 1 });
+    }
+  });
+  const up = () => { ms.down = false; box.classList.remove('petting'); };
+  addEventListener('pointerup', up);
+  addEventListener('pointercancel', up);
+}
+
+// One frame of mouse behaviour. Writes poses onto the ghosts; returns { look, face, eyes } overrides for rig.update.
+function mouseFrame(dt, t, { talking, sleeping, bone }) {
+  const out = {};
+  if (!cur) return out;
+  const now = performance.now();
+  // dizzy: a meter that drains about 700 px/s; fast circles over the box fill it past the line
+  // (about 1 s of circling the mouse; one quick move across the box never gets there)
+  ms.shake = Math.max(0, ms.shake - 700 * dt);
+  if (ms.shake > 1300 && !sleeping && !act && ms.touch?.kind !== 'dizzy') { startTouch('dizzy', 3.2); ms.shake = 0; showTag('มึนหัว', 'r-dizzy'); }
+  // looking at the pointer (half way while talking: they still talk to you)
+  if (!sleeping && now - ms.at < FOLLOW_MS) {
+    const p = lookPoint(new THREE.Vector3());
+    out.look = talking ? p.lerp(camera.position, 0.55) : p;
+  }
+  // pat and stroke
+  ms.pat += ((ms.down ? 1 : 0) - ms.pat) * (1 - Math.exp(-(ms.down ? 6 : 3) * dt));
+  ms.rollV *= Math.exp(-5 * dt);
+  ms.roll += (THREE.MathUtils.clamp(ms.rollV, -0.22, 0.22) - ms.roll) * (1 - Math.exp(-8 * dt));
+  const pat = ms.pat;
+  if (pat > 0.01) {
+    const press = sleeping ? 0.4 : 1;
+    bone('head').rotation.x += 0.16 * pat * press;
+    bone('neck').rotation.x += 0.05 * pat * press;
+    bone('head').rotation.z += ms.roll * pat * press;
+    bone('neck').rotation.z += ms.roll * 0.4 * pat * press;
+    if (!sleeping) {
+      bone('leftShoulder').rotation.z += 0.07 * pat; bone('rightShoulder').rotation.z -= 0.07 * pat;   // a little scrunch
+      if (pat > 0.3) out.face = { happy: 0.9 * pat, relaxed: 0.2 };   // VRoid's full happy shuts the eyes: bliss
+      out.look = null;
+    }
+  }
+  // sulking after too many pokes: chin up, head turned away
+  const sulk = now < ms.sulkUntil;
+  if (sulk && !sleeping && !talking) {
+    const k = Math.min(1, (ms.sulkUntil - now) / 600, 1 - (ms.sulkUntil - now - 2900) / 600);
+    bone('head').rotation.y += 0.55 * k; bone('neck').rotation.y += 0.2 * k; bone('head').rotation.x -= 0.08 * k;
+    out.face = { angry: 0.55, sad: 0.15 };
+    out.look = null;
+    out.eyes = 0.25;
+  }
+  const tc = ms.touch;
+  if (!tc) return out;
+  const k = (t - tc.t0) / tc.dur;
+  if (k >= 1 || act || (tc.kind === 'wave' && talking)) { ms.touch = null; return out; }
+  const env = smooth(k / 0.15) * smooth((1 - k) / 0.25);
+  if (tc.kind === 'poke') {          // flinch away from the finger, cheeks puffed
+    const hit = Math.exp(-k * 5);
+    bone('head').rotation.x -= 0.1 * hit;
+    bone('head').rotation.y -= 0.35 * hit * tc.side;
+    bone('head').rotation.z += 0.12 * hit * tc.side;
+    bone('chest').rotation.x -= 0.04 * hit;
+    if (!sulk) { out.face = { surprised: 0.5 * env, angry: 0.35 * env }; out.eyes = 0.3 * env; }
+  } else if (tc.kind === 'wave') {   // right hand up beside the face, waving
+    aim(bone, 'right', [[-0.75, -0.3, 0.35], [-0.1, 1, 0.3], [0, 1, 0.25]], env);
+    bone('rightHand').rotation.z += Math.sin(t * 13) * 0.4 * env;
+    curl(bone, 'right', 0.1 * env);
+    bone('head').rotation.z += -0.1 * env;
+    out.face = { happy: 0.45 * env };
+    out.look = null;
+  } else if (tc.kind === 'dizzy') {  // head goes round, eyes half shut, a sway that slows down
+    // Slow, wide circles: the bone springs smooth out anything fast, so the whole upper body goes round with the head.
+    const w = env * (1 - k * 0.4), ph = (t - tc.t0) * 4.2;
+    bone('head').rotation.x += Math.sin(ph) * 0.28 * w;
+    bone('head').rotation.z += Math.cos(ph) * 0.32 * w;
+    bone('neck').rotation.x += Math.sin(ph) * 0.1 * w;
+    bone('neck').rotation.z += Math.cos(ph) * 0.12 * w;
+    bone('chest').rotation.z += Math.cos(ph - 0.6) * 0.09 * w;
+    bone('spine').rotation.z += Math.cos(ph - 1.2) * 0.07 * w;
+    bone('spine').rotation.x += Math.sin(ph - 1.2) * 0.04 * w;
+    bone('leftShoulder').rotation.z -= 0.08 * w; bone('rightShoulder').rotation.z += 0.08 * w;   // shoulders drop, arms loose
+    out.face = { surprised: 0.45 * env, sad: 0.25 * env };
+    out.eyes = 0.55 * env;
+    out.look = null;
+  }
+  return out;
 }
 
 // New level: drop lines still waiting from the previous one.

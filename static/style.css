@@ -72,6 +72,11 @@ main { height: 100%; display: grid; grid-template-columns: 380px 1fr; }
 .cast-name.who-root { color: var(--green); }
 .cast-name.who-virus { color: var(--violet); }
 .cast-name.who-lung { color: var(--teal); }
+/* mouse on the character: a hand over the top of the head (pat), a pointer over the face (poke) */
+.cast.can-pat { cursor: grab; }
+.cast.petting { cursor: grabbing; }
+.cast.can-poke { cursor: pointer; }
+.cast canvas { touch-action: pan-y; }
 .cast.loading::after { content: 'กำลังโหลดตัวละคร…'; position: absolute; right: 12px; bottom: 12px; font-size: 12px; color: var(--muted); }
 .credit { margin-top: 8px; font-size: 11px; color: var(--muted); }
 
@@ -442,6 +447,8 @@ aside { position: relative; }
 .react-tag.r-overstep { background: var(--red); color: #fff; font-size: 26px; transform: rotate(6deg); }
 .react-tag.r-tooGood  { background: var(--green); }
 .react-tag.r-offTask  { background: var(--violet); top: 22px; right: 22px; transform: rotate(10deg); }
+.react-tag.r-dizzy    { background: var(--teal); transform: rotate(-8deg); }
+.react-tag.r-sulk     { background: var(--pink); transform: rotate(6deg); }
 .react-tag.r-overstep.show, .react-tag.r-tooBad.show { animation: tag-stamp 2.2s cubic-bezier(.2, 1.6, .4, 1) both, tag-shake .09s linear .25s 5; }
 @keyframes tag-stamp {
   0%   { opacity: 0; scale: 2.6; }
