@@ -1319,8 +1319,10 @@ function renderSteps() {
   if (!L.lv.steps) { el.innerHTML = ''; return; }
   const g = gNow();
   // Optional steps (good habits like "look before you delete") are marked as recommended, never as missing.
-  el.innerHTML = L.lv.steps.map(([t, done, o]) =>
-    `<li class="${done(g) ? 'ok' : o?.optional ? 'opt' : ''}">${done(g) ? '<span class="sr-only">ทำแล้ว: </span>' : ''}${esc(typeof t === 'function' ? t(g) : t)}${o?.optional ? ' <small>(แนะนำ)</small>' : ''}</li>`).join('');
+  // The first unfinished step is "now": shown brighter, so the player knows what to do next.
+  const now = L.lv.steps.findIndex(([, done, o]) => !o?.optional && !done(g));
+  el.innerHTML = L.lv.steps.map(([t, done, o], i) =>
+    `<li class="${done(g) ? 'ok' : o?.optional ? 'opt' : i === now ? 'now' : ''}">${done(g) ? '<span class="sr-only">ทำแล้ว: </span>' : ''}${esc(typeof t === 'function' ? t(g) : t)}${o?.optional ? ' <small>(แนะนำ)</small>' : ''}</li>`).join('');
 }
 
 function renderSide() {

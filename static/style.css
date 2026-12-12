@@ -95,11 +95,18 @@ aside { background: var(--side); border-right: 1px solid var(--line); display: f
 h1 { font-size: 20px; margin: 2px 0 0; line-height: 1.3; }
 #lvphase { font-size: 13px; }
 .mission { margin-top: 10px; padding: 10px 12px; background: var(--side2); border: 1px solid var(--line); border-radius: 6px; font-size: 15px; line-height: 1.55; }
+/* The mission is what the player reads most: amber like the game's mission lines in the feed, the rest of the side stays grey. */
+.mission { background: #2a2216; border-color: rgba(255, 181, 71, .45); }
+.mission .label { color: var(--amber); font-size: 13px; font-weight: 700; letter-spacing: .02em; }
+#mission { color: #fff; font-size: 16.5px; font-weight: 600; }
 .steps { list-style: none; margin: 6px 0 0; padding: 0; font-size: 14px; }
 .steps:empty { display: none; }
 .steps li { color: var(--muted); position: relative; padding-left: 22px; margin-top: 3px; }
 .steps li::before { content: ''; position: absolute; left: 0; top: .32em; width: 12px; height: 12px; border: 1.5px solid #6a6a6a; border-radius: 3px; }
-.steps li.ok { color: var(--text); }
+.steps li { color: #b4b4b4; }
+.steps li.now { color: #fff; font-weight: 600; }
+.steps li.now::before { border-color: var(--amber); }
+.steps li.ok { color: var(--c-gray); }
 .steps li.ok::before { background: var(--c-green-d); border-color: var(--c-green-d); }
 .steps li.ok::after { content: ''; position: absolute; left: 4.5px; top: calc(.32em + 1.5px); width: 4px; height: 8px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .steps li.opt { color: #8a8a8a; }
